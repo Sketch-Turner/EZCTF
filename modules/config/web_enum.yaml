@@ -50,12 +50,10 @@ inputs:
     description: Number of threads to use
 
 outputs:
-  target:
-    description: Target host
   results:
     description: List of endpoint enumeration results in JSON format
     properties:
-      url:
+      target:
         description: Requested URL
       attempts:
         description: Number of attempts

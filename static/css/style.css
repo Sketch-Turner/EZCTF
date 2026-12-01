@@ -423,7 +423,7 @@ body {
 
 .workflow-actions {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
 }
 
 #run-workflow-btn {
@@ -546,6 +546,28 @@ body {
 
 .config-group tbody tr:last-child td {
     border-bottom: none;
+}
+
+.save-load-workflow-btn {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 8px;
+    background: #007bff;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 10px;
+}
+
+.save-load-workflow-btn:hover {
+    background: #0069d9;
+}
+
+.save-load-workflow-btn:active {
+    transform: translateY(1px);
+}
+
 #file-picker {
     position: fixed;
     top: 50%;

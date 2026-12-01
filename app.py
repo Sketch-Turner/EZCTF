@@ -1,12 +1,14 @@
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, Response
+from pathlib import Path
+import os
+import threading
+
 from target import Target
 from workflow import Workflow
 from module import Module
 from filter import Filter
 from display import Display
 from node import TargetNode
-import os
-import threading
 from history import History
 
 def load_module_configs() -> list[Module]:
@@ -208,6 +210,11 @@ def run_workflow():
     return jsonify({
             "success": True
         })
+
+@app.route("/workflow/save")
+def save_workflow():
+    data = workflow.save()
+    return Response(data, mimetype="application/octet-stream")
 
 @app.route("/filesystem")
 def filesystem():

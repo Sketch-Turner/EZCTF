@@ -29,6 +29,14 @@ class ModuleInput:
         self.input_type = input_type
         self.description = description
 
+    def export(self)->dict:
+        """
+        Exports object data.
+
+        Returns:
+            dict: Object data
+        """
+        return self.__dict__
 
 class ModuleOutput:
     """
@@ -51,6 +59,15 @@ class ModuleOutput:
         self.name = name
         self.description = description
         self.properties = properties
+
+    def export(self)->dict:
+        """
+        Exports object data.
+
+        Returns:
+            dict: Object data
+        """
+        return self.__dict__
 
 class Module:
     """
@@ -98,6 +115,15 @@ class Module:
 
         self.src = data.get("src")
         self._module = self.load_source(self.src)
+
+    def export(self)->dict:
+        """
+        Exports object data.
+
+        Returns:
+            dict: Object data
+        """
+        return {k:v for k, v in self.__dict__.items() if k != "_module"}
 
     def to_dict(self) -> dict:
         """
@@ -192,10 +218,7 @@ class Module:
         Returns:
             dict: Module output values matching configured outputs.
         """
-        config = {
-            input.name: input._file if "FILE" in input.input_type else input.value
-            for input in self._inputs
-        }
+        config = {input.name: input.value for input in self._inputs}
         config["source_id"] = source_id
         config["root_id"] = root_id
 

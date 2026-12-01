@@ -9,6 +9,17 @@ class Display:
         """
         self.data = set()
 
+    def export(self)->dict:
+        """
+        Exports object data.
+
+        Returns:
+            dict: Object data
+        """
+        return {
+            "data": list(self.data)
+        }
+
     def render(self) -> str:
         """
         Render the display HTML.

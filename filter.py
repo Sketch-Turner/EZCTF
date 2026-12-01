@@ -17,6 +17,15 @@ class Filter:
         self.expression = expression
         self.valid = Filter.validate(expression)
 
+    def export(self)->dict:
+        """
+        Exports object data.
+
+        Returns:
+            dict: Object data
+        """
+        return self.__dict__
+
     def to_dict(self) -> dict:
         """
         Convert filter attributes into a dictionary.

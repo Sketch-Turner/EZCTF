@@ -38,8 +38,9 @@ class RequestScheduler:
             time.sleep(wait)
 
 
-def read_wordlist(data):
-    return data.decode("utf-8").splitlines()
+def read_wordlist(file):
+    with open(file, 'rt') as f:
+        return f.readlines()
 
 
 def worker(url, scheduler, timeout, retry, method, cookies, data):
@@ -63,7 +64,7 @@ def worker(url, scheduler, timeout, retry, method, cookies, data):
                 )
 
             return {
-                "url": url,
+                "target": url,
                 "attempts": attempt + 1,
                 "status": response.status_code,
                 "length": len(response.text),
@@ -76,7 +77,7 @@ def worker(url, scheduler, timeout, retry, method, cookies, data):
         except requests.RequestException as e:
             if attempt == retry:
                 return {
-                    "url": url,
+                    "target": url,
                     "attempts": attempt + 1,
                     "status": None,
                     "length": 0,
@@ -92,23 +93,15 @@ def run(config):
     if target:
         target.strip('/')
 
-    wordlist = set(
-        read_wordlist(config.get("wordlist", b""))
-    )
+    wordlist = set(read_wordlist(config.get("wordlist")))
     wordlist.add("")
 
-    extensions = set(
-        config.get("extensions", [""]).replace(' ', '').split(',')
-    )
+    extensions = set(config.get("extensions", [""]).replace(' ', '').split(','))
     extensions.add("")
 
-    cookies = dict(
-        config.get("cookies", {})
-    )
+    cookies = dict(config.get("cookies", {}))
 
-    data = dict(
-        config.get("data", {})
-    )
+    data = dict(config.get("data", {}))
 
     method = config.get("method", "GET").upper()
 
@@ -147,12 +140,11 @@ def run(config):
         for future in as_completed(futures):
             result = future.result()
             if result['error']:
-                History.write(root_id=config["root_id"], source_id=config["source_id"], message=f"[web_enum] {result['error']} {result['url']}")
+                History.write(root_id=config["root_id"], source_id=config["source_id"], message=f"[web_enum] {result['error']} {result['target']}")
             else:
-                History.write(root_id=config["root_id"], source_id=config["source_id"], message=f"[web_enum] {result['status']:<4} {result['length']:<8} {result['url']}")
+                History.write(root_id=config["root_id"], source_id=config["source_id"], message=f"[web_enum] {result['status']:<4} {result['length']:<8} {result['target']}")
             results.append(result)
 
     return {
-        "target": target,
         "results": results
     }

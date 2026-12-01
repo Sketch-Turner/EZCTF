@@ -34,6 +34,15 @@ class History:
             self.source_id = source_id
             self.message = message
 
+        def export(self)->dict:
+            """
+            Exports object data.
+
+            Returns:
+                dict: Object data
+            """
+            return self.__dict__
+
     @staticmethod
     def write(root_id: str, source_id: str, message: str):
         """

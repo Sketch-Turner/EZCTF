@@ -36,6 +36,15 @@ class Node:
         data["html"] = self.render()
         return data
 
+    def export(self)->dict:
+        """
+        Exports object data.
+
+        Returns:
+            dict: Object data
+        """
+        return self.__dict__
+
     def get_next(self) -> list:
         """
         Get nodes connected by outgoing edges.
@@ -314,8 +323,7 @@ class ModuleNode(Node):
                                 openFileBrowser().then(filepath => {{
                                     if (filepath) {{
                                         this.previousElementSibling.dataset.path = filepath;
-                                        this.previousElementSibling.textContent =
-                                            filepath.split(/[\\\\/]/).pop();
+                                        this.previousElementSibling.textContent = filepath.split(/[\\\\/]/).pop();
                                     }}
                                 }})
                             "
@@ -401,3 +409,12 @@ class Edge:
             "source": self.source.id,
             "destination": self.destination.id
         }
+
+    def export(self)->dict:
+        """
+        Exports object data.
+
+        Returns:
+            dict: Object data
+        """
+        return self.__dict__

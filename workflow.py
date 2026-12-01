@@ -1,7 +1,9 @@
 from node import *
+from module import *
 from target import Target
 from history import History
 from queue import Empty
+import json
 
 class Workflow:
     def __init__(self):
@@ -256,6 +258,9 @@ class Workflow:
     def sync_history(self, targets:list[Target]):
         """
         Syncs target history.
+
+        Args:
+            targets (list[Target]): List of active targets.
         """
         while True:
             log = History.read()
@@ -273,7 +278,8 @@ class Workflow:
         Retrieve and remove all pending history entries for a Target.
 
         Args:
-            node_id: ID of the Target whose history should be retrieved.
+            target_id (str): ID of the Target whose history should be retrieved.
+            targets (list[Target]): List of active targets.
 
         Returns:
             List of history log entries for the Target.
@@ -292,3 +298,83 @@ class Workflow:
                     break
 
         return logs
+
+    def export(self)->dict:
+        """
+        Exports object data.
+
+        Returns:
+            dict: Object data
+        """
+        return self.__dict__
+
+    def save(self)->bytes:
+        """
+        Records the current workflow configuration.
+
+        Returns:
+            bytes: Save data.
+        """
+        return json.dumps(WorkflowState(self).dump(), indent=4).encode("utf-8")
+
+class WorkflowState:
+    types = [Workflow, Target, History.Log, Module, ModuleInput, ModuleOutput, Filter, Display, TargetNode, ModuleNode, FilterNode, DisplayNode, Edge]
+
+    def __init__(self, root):
+        self.objects = {
+            cls.__name__: []
+            for cls in self.types
+        }
+
+        self._ids = {}
+        self._next_id = 0
+
+        self.export(root)
+
+    def export(self, value, path="root"):
+        """
+        TODO
+        """
+        if type(value) in self.types:
+            if id(value) in self._ids:
+                return self._ids[id(value)]
+
+            object_id = f"OBJECT_{self._next_id}"
+            self._next_id += 1
+            self._ids[id(value)] = object_id
+
+            data = {
+                "OBJECT_ID": object_id
+            }
+
+            self.objects[type(value).__name__].append(data)
+
+            exported = value.export()
+
+            for key, item in exported.items():
+                data[key] = self.export(item, f"{path}.{key}")
+
+            return object_id
+
+        if isinstance(value, dict):
+            return {
+                key: self.export(item, f"{path}[{key!r}]")
+                for key, item in value.items()
+            }
+
+        if isinstance(value, (list, tuple, set)):
+            return [
+                self.export(item, f"{path}[{i}]")
+                for i, item in enumerate(value)
+            ]
+
+        if not isinstance(value, (str, int, float, bool, type(None))):
+            raise TypeError(
+                f"Unsupported type at {path}: "
+                f"{type(value).__name__} = {value!r}"
+            )
+
+        return value
+
+    def dump(self):
+        return self.objects

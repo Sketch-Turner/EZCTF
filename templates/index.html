@@ -193,6 +193,14 @@
                 <svg id="workflow-edges"></svg>
             </div>
             <div class="workflow-actions">
+                <div>
+                    <button class="save-load-workflow-btn" onclick="exportWorkflow()">
+                        ⭳ Save
+                    </button>
+                    <button class="save-load-workflow-btn" onclick="importWorkflow()">
+                        ⭱ Load
+                    </button>
+                </div>
                 <button id="run-workflow-btn">
                     ▶ Run
                 </button>
@@ -1379,6 +1387,26 @@
     }
 
 
+
+    async function exportWorkflow() {
+        const handle = await window.showSaveFilePicker({
+            types: [{
+                description: "EZCTF Workflow",
+                accept: { "application/x-ezctf": [".ezctf"] }
+            }]
+        });
+
+        const response = await fetch("/workflow/save");
+
+        if (!response.ok)
+            return;
+
+        const data = await response.arrayBuffer();
+
+        const writable = await handle.createWritable();
+        await writable.write(data);
+        await writable.close();
+    }
 
 
 </script>

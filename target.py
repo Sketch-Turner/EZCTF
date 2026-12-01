@@ -18,6 +18,18 @@ class Target:
         self.name = ip
         self._history = Queue()
 
+    def export(self) -> dict:
+        """
+        Exports object data.
+
+        Returns:
+            dict: Object data
+        """
+        return {
+            **self.__dict__,
+            "_history": list(self._history.queue)
+        }
+
     def to_dict(self) -> dict:
         """
         Convert target attributes into a dictionary.
