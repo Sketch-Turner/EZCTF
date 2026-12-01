@@ -8,6 +8,7 @@ EZCTF/
 │   │   │
 │   │   ├── engine/
 │   │   │   ├── __init__.py
+│   │   │   ├── context.py          # Execution context passed to modules
 │   │   │   ├── scheduler.py        # Task scheduling and concurrency
 │   │   │   ├── executor.py         # Module execution
 │   │   │   └── events.py           # Event creation and dispatch
