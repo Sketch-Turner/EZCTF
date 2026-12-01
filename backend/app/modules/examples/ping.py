@@ -2,6 +2,7 @@ import asyncio
 from pydantic import BaseModel, Field
 
 from app.modules.base import Module
+from app.engine.context import ExecutionContext
 
 
 class PingConfig(BaseModel):
@@ -29,17 +30,24 @@ class Ping(Module):
     input_schema = PingInput
     output_schema = PingOutput
 
-    async def execute(self, context, config: PingConfig, inputs: PingInput) -> PingOutput:
+    async def execute(self, context: ExecutionContext, config: PingConfig, inputs: PingInput) -> PingOutput:
         results = []
 
-        for _ in range(config.count):
+        context.log(f"Pinging {inputs.host}")
+
+        for i in range(config.count):
+            await context.check_cancelled()
+
             process = await asyncio.create_subprocess_exec(
-                "ping", "-c", "1", "-w", str(int(config.timeout)), inputs.host,
+                "ping", "-c", "1", "-W", str(int(config.timeout)), inputs.host,
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.DEVNULL
             )
 
             results.append(await process.wait() == 0)
+            context.progress(i + 1, config.count)
+
+        context.log(f"Completed: {results.count(True)}/{config.count} successful")
 
         return PingOutput(
             host=inputs.host,
