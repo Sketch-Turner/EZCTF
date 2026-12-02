@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.engine.executor import Executor
 from app.modules.registry import registry
 from contextlib import asynccontextmanager
-from app.database import initialize_database, get_logs
+from app.database import initialize_database, get_logs, list_jobs
 
 
 executor = Executor(registry)
@@ -44,6 +44,11 @@ async def execute_module(request: ExecuteRequest):
         raise HTTPException(status_code=404, detail=str(exc))
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors(include_context=False))
+
+
+@app.get("/api/jobs")
+async def list_all_jobs(status: str | None = None):
+    return [job.model_dump(mode="json") for job in list_jobs(status)]
 
 
 @app.get("/api/jobs/{job_id}")

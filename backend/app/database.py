@@ -149,6 +149,29 @@ def get_job(job_id: str) -> Task | None:
     )
 
 
+def list_jobs(status: str | None = None) -> list[Task]:
+    """List persisted jobs, optionally filtered by status.
+
+    Inputs:
+        status: Optional job status filter
+
+    Returns:
+        list[Task]: Matching jobs, newest first
+    """
+    with get_connection() as connection:
+        if status:
+            rows = connection.execute(
+                "SELECT * FROM jobs WHERE status = ? ORDER BY created_at DESC",
+                (status,)
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                "SELECT * FROM jobs ORDER BY created_at DESC"
+            ).fetchall()
+
+    return [Task.model_validate(dict(row)) for row in rows]
+
+
 def save_log(job_id: str, message: str, level: str = "INFO") -> None:
     """Save an job log entry.
 
