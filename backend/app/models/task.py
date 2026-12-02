@@ -7,7 +7,7 @@ from pydantic import BaseModel
 class Task(BaseModel):
     execution_id: str
     module: str
-    status: Literal["pending", "running", "completed", "failed"] = "pending"
+    status: Literal["pending", "running", "completed", "failed", "cancelled"] = "pending"
     output: dict | None = None
     error: str | None = None
     progress_current: int = 0

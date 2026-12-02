@@ -44,7 +44,19 @@ class Ping(Module):
                 stderr=asyncio.subprocess.DEVNULL
             )
 
-            results.append(await process.wait() == 0)
+            try:
+                returncode = await process.wait()
+            except asyncio.CancelledError:
+                if process.returncode is None:
+                    try:
+                        process.terminate()
+                    except ProcessLookupError:
+                        pass
+
+                await process.wait()
+                raise
+
+            results.append(returncode == 0)
             context.progress(i + 1, config.count)
 
         context.log(f"Completed: {results.count(True)}/{config.count} successful")

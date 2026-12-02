@@ -1,5 +1,6 @@
 
 from collections.abc import Callable
+import asyncio
 
 
 class ExecutionContext:
@@ -37,9 +38,12 @@ class ExecutionContext:
         self._progress_callback(current, total)
 
     async def check_cancelled(self) -> None:
-        """Check whether execution has been cancelled.
+        """Raise CancelledError if execution has been cancelled.
 
         Returns:
             None
         """
-        return
+        task = asyncio.current_task()
+
+        if task and task.cancelling():
+            raise asyncio.CancelledError

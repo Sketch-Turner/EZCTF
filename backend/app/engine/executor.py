@@ -89,6 +89,10 @@ class Executor:
             execution.status = "completed"
             context.log("Execution completed")
 
+        except asyncio.CancelledError:
+            execution.status = "cancelled"
+            context.log("Execution cancelled", "WARNING")
+
         except Exception as exc:
             execution.error = str(exc)
             execution.status = "failed"
@@ -115,5 +119,30 @@ class Executor:
 
         if execution is None:
             raise KeyError(f"Unknown execution: {execution_id}")
+
+        return execution
+
+    def cancel(self, execution_id: str) -> Task:
+        """Cancel an active execution.
+
+        Inputs:
+            execution_id: Execution identifier
+
+        Returns:
+            Task: Updated execution record
+        """
+        execution = self.get(execution_id)
+        task = self._running.get(execution_id)
+
+        if execution.status not in ("pending", "running") or task is None or task.done():
+            raise ValueError(f"Execution cannot be cancelled: {execution_id}")
+
+        task.cancel()
+        self._running.pop(execution_id, None)
+
+        execution.status = "cancelled"
+        execution.completed_at = datetime.now(timezone.utc)
+
+        save_execution(execution)
 
         return execution
