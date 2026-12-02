@@ -1,19 +1,22 @@
+
 import asyncio
 from datetime import datetime, timezone
 from uuid import uuid4
 
 from pydantic import BaseModel
 
+from app.database import get_execution, save_execution
 from app.engine.context import ExecutionContext
 from app.models.task import Task
+from app.modules.base import Module
 from app.modules.registry import ModuleRegistry
 
 
 class Executor:
     def __init__(self, registry: ModuleRegistry):
         self.registry = registry
-        self.executions: dict[str, Task] = {}
-        self._running: dict[str, asyncio.Task] = {}
+        self.executions = {}
+        self._running = {}
 
     def start(self, module_name: str, config: dict, inputs: dict) -> Task:
         """Validate and start a module execution.
@@ -37,6 +40,7 @@ class Executor:
         )
 
         self.executions[execution.execution_id] = execution
+        save_execution(execution)
 
         self._running[execution.execution_id] = asyncio.create_task(
             self._run(execution, module, validated_config, validated_inputs)
@@ -44,7 +48,7 @@ class Executor:
 
         return execution
 
-    async def _run(self, execution: Task, module: BaseModel, config: BaseModel, inputs: BaseModel) -> None:
+    async def _run(self, execution: Task, module: Module, config: BaseModel, inputs: BaseModel) -> None:
         """Run a module and update its execution state.
 
         Inputs:
@@ -58,6 +62,7 @@ class Executor:
         """
         execution.status = "running"
         execution.started_at = datetime.now(timezone.utc)
+        save_execution(execution)
 
         context = ExecutionContext(execution.execution_id, execution.module)
 
@@ -74,6 +79,7 @@ class Executor:
 
         finally:
             execution.completed_at = datetime.now(timezone.utc)
+            save_execution(execution)
             self._running.pop(execution.execution_id, None)
 
     def get(self, execution_id: str) -> Task:
@@ -85,7 +91,12 @@ class Executor:
         Returns:
             Task: Execution record
         """
-        if execution_id not in self.executions:
+        execution = self.executions.get(execution_id)
+
+        if execution is None:
+            execution = get_execution(execution_id)
+
+        if execution is None:
             raise KeyError(f"Unknown execution: {execution_id}")
 
-        return self.executions[execution_id]
+        return execution

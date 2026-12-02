@@ -4,8 +4,17 @@ from pydantic import BaseModel, Field, ValidationError
 from app.engine.executor import Executor
 from app.modules.registry import registry
 
+from contextlib import asynccontextmanager
+from app.database import initialize_database
 
-app = FastAPI(title="EZCTF API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize_database()
+    yield
+
+
+app = FastAPI(title="EZCTF API", lifespan=lifespan)
 executor = Executor(registry)
 
 
