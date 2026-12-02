@@ -1,10 +1,16 @@
+
+from collections.abc import Callable
+
+
 class ExecutionContext:
-    def __init__(self, execution_id: str, module_name: str):
+    def __init__(self, execution_id: str, module_name: str, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None]):
         self.execution_id = execution_id
         self.module_name = module_name
+        self._log_callback = log_callback
+        self._progress_callback = progress_callback
 
     def log(self, message: str, level: str = "INFO") -> None:
-        """Log a message.
+        """Record an execution log.
 
         Inputs:
             message: Log message
@@ -13,25 +19,25 @@ class ExecutionContext:
         Returns:
             None
         """
-        print(f"[{level}] [{self.execution_id}] [{self.module_name}] {message}")
+        self._log_callback(message, level)
 
-    def progress(self, current: int, total: int) -> None:
+    def progress(self, current: int, total: int | None = None) -> None:
         """Report execution progress.
 
         Inputs:
-            current: Current progress
-            total: Total work units
+            current: Completed work units
+            total: Total work units, if known
 
         Returns:
             None
         """
-        self.log(f"Progress: {current}/{total}")
+        if current < 0 or (total is not None and (total < 0 or current > total)):
+            raise ValueError("Invalid progress values")
+
+        self._progress_callback(current, total)
 
     async def check_cancelled(self) -> None:
         """Check whether execution has been cancelled.
-
-        Inputs:
-            None
 
         Returns:
             None

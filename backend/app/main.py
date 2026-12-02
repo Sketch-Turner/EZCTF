@@ -5,7 +5,7 @@ from app.engine.executor import Executor
 from app.modules.registry import registry
 
 from contextlib import asynccontextmanager
-from app.database import initialize_database
+from app.database import initialize_database, get_logs
 
 
 @asynccontextmanager
@@ -50,5 +50,14 @@ async def get_execution(execution_id: str):
     try:
         execution = executor.get(execution_id)
         return execution.model_dump(mode="json")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get("/api/executions/{execution_id}/logs")
+async def get_execution_logs(execution_id: str):
+    try:
+        executor.get(execution_id)
+        return get_logs(execution_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))

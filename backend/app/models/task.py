@@ -10,6 +10,8 @@ class Task(BaseModel):
     status: Literal["pending", "running", "completed", "failed"] = "pending"
     output: dict | None = None
     error: str | None = None
+    progress_current: int = 0
+    progress_total: int | None = None
     created_at: datetime
     started_at: datetime | None = None
     completed_at: datetime | None = None

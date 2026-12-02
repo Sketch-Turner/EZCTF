@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
-from app.database import get_execution, save_execution
+from app.database import get_execution, save_execution, save_log
 from app.engine.context import ExecutionContext
 from app.models.task import Task
 from app.modules.base import Module
@@ -64,7 +64,22 @@ class Executor:
         execution.started_at = datetime.now(timezone.utc)
         save_execution(execution)
 
-        context = ExecutionContext(execution.execution_id, execution.module)
+        def log_callback(message: str, level: str) -> None:
+            save_log(execution.execution_id, message, level)
+
+        def progress_callback(current: int, total: int | None) -> None:
+            execution.progress_current = current
+            execution.progress_total = total
+            save_execution(execution)
+
+        context = ExecutionContext(
+            execution.execution_id,
+            execution.module,
+            log_callback,
+            progress_callback
+        )
+
+        context.log("Execution started")
 
         try:
             output = await module.execute(context, config, inputs)
@@ -72,10 +87,12 @@ class Executor:
 
             execution.output = output.model_dump(mode="json")
             execution.status = "completed"
+            context.log("Execution completed")
 
         except Exception as exc:
             execution.error = str(exc)
             execution.status = "failed"
+            context.log(f"Execution failed: {exc}", "ERROR")
 
         finally:
             execution.completed_at = datetime.now(timezone.utc)
