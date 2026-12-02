@@ -2,7 +2,7 @@ import asyncio
 from pydantic import BaseModel, Field
 
 from app.modules.base import Module
-from app.engine.context import ExecutionContext
+from app.engine.context import JobContext
 
 
 class PingConfig(BaseModel):
@@ -30,7 +30,7 @@ class Ping(Module):
     input_schema = PingInput
     output_schema = PingOutput
 
-    async def execute(self, context: ExecutionContext, config: PingConfig, inputs: PingInput) -> PingOutput:
+    async def execute(self, context: JobContext, config: PingConfig, inputs: PingInput) -> PingOutput:
         results = []
 
         context.log(f"Pinging {inputs.host}")

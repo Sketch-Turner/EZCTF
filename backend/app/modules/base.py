@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from pydantic import BaseModel
-from app.engine.context import ExecutionContext
+from app.engine.context import JobContext
 
 
 class Module(ABC):
@@ -12,11 +12,11 @@ class Module(ABC):
     output_schema: type[BaseModel]
 
     @abstractmethod
-    async def execute(self, context: ExecutionContext, config: BaseModel, inputs: BaseModel) -> BaseModel:
+    async def execute(self, context: JobContext, config: BaseModel, inputs: BaseModel) -> BaseModel:
         """Execute the module.
 
         Inputs:
-            context: ExecutionContext
+            context: JobContext
             config: Module configuration
             inputs: Module input data
 

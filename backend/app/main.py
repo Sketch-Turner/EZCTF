@@ -37,37 +37,37 @@ async def get_modules():
 @app.post("/api/execute", status_code=202)
 async def execute_module(request: ExecuteRequest):
     try:
-        execution = executor.start(request.module, request.config, request.inputs)
-        return execution.model_dump(mode="json")
+        job = executor.start(request.module, request.config, request.inputs)
+        return job.model_dump(mode="json")
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors(include_context=False))
 
 
-@app.get("/api/executions/{execution_id}")
-async def get_execution(execution_id: str):
+@app.get("/api/jobs/{job_id}")
+async def get_job(job_id: str):
     try:
-        execution = executor.get(execution_id)
-        return execution.model_dump(mode="json")
+        job = executor.get(job_id)
+        return job.model_dump(mode="json")
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
 
-@app.get("/api/executions/{execution_id}/logs")
-async def get_execution_logs(execution_id: str):
+@app.get("/api/jobs/{job_id}/logs")
+async def get_job_logs(job_id: str):
     try:
-        executor.get(execution_id)
-        return get_logs(execution_id)
+        executor.get(job_id)
+        return get_logs(job_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
 
-@app.post("/api/executions/{execution_id}/cancel")
-async def cancel_execution(execution_id: str):
+@app.post("/api/jobs/{job_id}/cancel")
+async def cancel_job(job_id: str):
     try:
-        execution = executor.cancel(execution_id)
-        return execution.model_dump(mode="json")
+        job = executor.cancel(job_id)
+        return job.model_dump(mode="json")
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except ValueError as exc:

@@ -3,16 +3,16 @@ from collections.abc import Callable
 import asyncio
 
 
-class ExecutionContext:
-    def __init__(self, execution_id: str, module_name: str, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None], output_callback: Callable[[dict], None]):
-        self.execution_id = execution_id
+class JobContext:
+    def __init__(self, job_id: str, module_name: str, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None], output_callback: Callable[[dict], None]):
+        self.job_id = job_id
         self.module_name = module_name
         self._log_callback = log_callback
         self._progress_callback = progress_callback
         self._output_callback = output_callback
 
     def log(self, message: str, level: str = "INFO") -> None:
-        """Record an execution log.
+        """Record an job log.
 
         Inputs:
             message: Log message
@@ -24,7 +24,7 @@ class ExecutionContext:
         self._log_callback(message, level)
 
     def progress(self, current: int, total: int | None = None) -> None:
-        """Report execution progress.
+        """Report job progress.
 
         Inputs:
             current: Completed work units
@@ -39,7 +39,7 @@ class ExecutionContext:
         self._progress_callback(current, total)
 
     def update_output(self, output: dict) -> None:
-        """Persist intermediate execution output.
+        """Persist intermediate job output.
 
         Inputs:
             output: Current output snapshot
@@ -50,7 +50,7 @@ class ExecutionContext:
         self._output_callback(output)
 
     async def check_cancelled(self) -> None:
-        """Raise CancelledError if execution has been cancelled.
+        """Raise CancelledError if job has been cancelled.
 
         Returns:
             None

@@ -8,14 +8,14 @@ EZCTF/
 │   │   │
 │   │   ├── engine/
 │   │   │   ├── __init__.py
-│   │   │   ├── context.py          # Execution context passed to modules
+│   │   │   ├── context.py          # Job context passed to modules
 │   │   │   ├── scheduler.py        # Task scheduling and concurrency
 │   │   │   ├── executor.py         # Module execution
 │   │   │   └── events.py           # Event creation and dispatch
 │   │   │
 │   │   ├── modules/
 │   │   │   ├── __init__.py
-│   │   │   ├── base.py             # Module interface and execution context
+│   │   │   ├── base.py             # Module interface and job context
 │   │   │   ├── registry.py         # Available module registration
 │   │   │   └── examples/
 │   │   │       ├── __init__.py
@@ -45,7 +45,7 @@ EZCTF/
 │   └── vite.config.ts
 │
 ├── data/
-│   └── .gitkeep                    # SQLite database and execution artifacts
+│   └── .gitkeep                    # SQLite database and job artifacts
 │
 ├── .gitignore
 └── README.md

@@ -32,7 +32,7 @@ def get_connection() -> Generator[sqlite3.Connection, None, None]:
 
 
 def initialize_database() -> None:
-    """Create database tables and recover interrupted executions.
+    """Create database tables and recover interrupted jobs.
 
     Returns:
         None
@@ -41,8 +41,8 @@ def initialize_database() -> None:
 
     with get_connection() as connection:
         connection.execute("""
-            CREATE TABLE IF NOT EXISTS executions (
-                execution_id TEXT PRIMARY KEY,
+            CREATE TABLE IF NOT EXISTS jobs (
+                job_id TEXT PRIMARY KEY,
                 module TEXT NOT NULL,
                 status TEXT NOT NULL,
                 output TEXT,
@@ -56,30 +56,30 @@ def initialize_database() -> None:
         """)
 
         connection.execute("""
-            CREATE TABLE IF NOT EXISTS execution_logs (
+            CREATE TABLE IF NOT EXISTS job_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                execution_id TEXT NOT NULL,
+                job_id TEXT NOT NULL,
                 timestamp TEXT NOT NULL,
                 level TEXT NOT NULL,
                 message TEXT NOT NULL,
-                FOREIGN KEY (execution_id) REFERENCES executions(execution_id)
+                FOREIGN KEY (job_id) REFERENCES jobs(job_id)
             )
         """)
 
         connection.execute("""
-            UPDATE executions
+            UPDATE jobs
             SET status = 'failed',
-                error = 'Backend restarted during execution',
+                error = 'Backend restarted during job',
                 completed_at = CURRENT_TIMESTAMP
             WHERE status IN ('pending', 'running')
         """)
 
 
-def save_execution(task: Task) -> None:
-    """Insert or update an execution record.
+def save_job(task: Task) -> None:
+    """Insert or update an job record.
 
     Inputs:
-        task: Execution record
+        task: Job record
 
     Returns:
         None
@@ -87,13 +87,13 @@ def save_execution(task: Task) -> None:
 
     with get_connection() as connection:
         connection.execute("""
-            INSERT INTO executions (
-                execution_id, module, status, output, error,
+            INSERT INTO jobs (
+                job_id, module, status, output, error,
                 progress_current, progress_total,
                 created_at, started_at, completed_at
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(execution_id) DO UPDATE SET
+            ON CONFLICT(job_id) DO UPDATE SET
                 status = excluded.status,
                 output = excluded.output,
                 error = excluded.error,
@@ -102,7 +102,7 @@ def save_execution(task: Task) -> None:
                 started_at = excluded.started_at,
                 completed_at = excluded.completed_at
         """, (
-            task.execution_id,
+            task.job_id,
             task.module,
             task.status,
             json.dumps(task.output) if task.output is not None else None,
@@ -115,26 +115,26 @@ def save_execution(task: Task) -> None:
         ))
 
 
-def get_execution(execution_id: str) -> Task | None:
-    """Retrieve an execution record.
+def get_job(job_id: str) -> Task | None:
+    """Retrieve an job record.
 
     Inputs:
-        execution_id: Execution identifier
+        job_id: Job identifier
 
     Returns:
-        Task | None: Execution record, or None if not found
+        Task | None: Job record, or None if not found
     """
     with get_connection() as connection:
         row = connection.execute(
-            "SELECT * FROM executions WHERE execution_id = ?",
-            (execution_id,)
+            "SELECT * FROM jobs WHERE job_id = ?",
+            (job_id,)
         ).fetchone()
 
     if row is None:
         return None
 
     return Task(
-        execution_id=row["execution_id"],
+        job_id=row["job_id"],
         module=row["module"],
         status=row["status"],
         output=json.loads(row["output"]) if row["output"] else None,
@@ -147,11 +147,11 @@ def get_execution(execution_id: str) -> Task | None:
     )
 
 
-def save_log(execution_id: str, message: str, level: str = "INFO") -> None:
-    """Save an execution log entry.
+def save_log(job_id: str, message: str, level: str = "INFO") -> None:
+    """Save an job log entry.
 
     Inputs:
-        execution_id: Execution identifier
+        job_id: Job identifier
         message: Log message
         level: Log severity
 
@@ -161,30 +161,30 @@ def save_log(execution_id: str, message: str, level: str = "INFO") -> None:
     with get_connection() as connection:
         connection.execute(
             """
-            INSERT INTO execution_logs (execution_id, timestamp, level, message)
+            INSERT INTO job_logs (job_id, timestamp, level, message)
             VALUES (?, ?, ?, ?)
             """,
-            (execution_id, datetime.now(timezone.utc), level, message)
+            (job_id, datetime.now(timezone.utc), level, message)
         )
 
-def get_logs(execution_id: str) -> list[dict]:
-    """Retrieve logs for an execution.
+def get_logs(job_id: str) -> list[dict]:
+    """Retrieve logs for an job.
 
     Inputs:
-        execution_id: Execution identifier
+        job_id: Job identifier
 
     Returns:
-        list[dict]: Execution log entries
+        list[dict]: Job log entries
     """
     with get_connection() as connection:
         rows = connection.execute(
             """
             SELECT id, timestamp, level, message
-            FROM execution_logs
-            WHERE execution_id = ?
+            FROM job_logs
+            WHERE job_id = ?
             ORDER BY id
             """,
-            (execution_id,)
+            (job_id,)
         ).fetchall()
 
     return [dict(row) for row in rows]
