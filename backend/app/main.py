@@ -3,19 +3,20 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.engine.executor import Executor
 from app.modules.registry import registry
-
 from contextlib import asynccontextmanager
 from app.database import initialize_database, get_logs
 
 
+executor = Executor(registry)
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_database()
+    await executor.scheduler.start(executor._dispatch)
     yield
-
+    await executor.scheduler.stop()
 
 app = FastAPI(title="EZCTF API", lifespan=lifespan)
-executor = Executor(registry)
 
 
 class ExecuteRequest(BaseModel):
@@ -37,7 +38,7 @@ async def get_modules():
 @app.post("/api/execute", status_code=202)
 async def execute_module(request: ExecuteRequest):
     try:
-        job = executor.start(request.module, request.config, request.inputs)
+        job = await executor.start(request.module, request.config, request.inputs)
         return job.model_dump(mode="json")
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))

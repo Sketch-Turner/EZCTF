@@ -10,6 +10,7 @@ from app.engine.context import JobContext
 from app.models.task import Task
 from app.modules.base import Module
 from app.modules.registry import ModuleRegistry
+from app.engine.scheduler import JobScheduler
 
 
 class Executor:
@@ -17,9 +18,11 @@ class Executor:
         self.registry = registry
         self.jobs = {}
         self._running = {}
+        self._pending = {}
+        self.scheduler = JobScheduler()
 
-    def start(self, module_name: str, config: dict, inputs: dict) -> Task:
-        """Validate and start a module job.
+    async def start(self, module_name: str, config: dict, inputs: dict) -> Task:
+        """Validate and queue a module job.
 
         Inputs:
             module_name: Registered module name
@@ -36,17 +39,42 @@ class Executor:
         job = Task(
             job_id=str(uuid4()),
             module=module_name,
+            status="queued",
             created_at=datetime.now(timezone.utc)
         )
 
         self.jobs[job.job_id] = job
-        save_job(job)
+        self._pending[job.job_id] = (module, validated_config, validated_inputs)
 
-        self._running[job.job_id] = asyncio.create_task(
-            self._run(job, module, validated_config, validated_inputs)
-        )
+        save_job(job)
+        await self.scheduler.submit(job.job_id)
 
         return job
+
+    async def _dispatch(self, job_id: str) -> None:
+        """Dispatch a queued job for execution.
+
+        Inputs:
+            job_id: Job identifier
+
+        Returns:
+            None
+        """
+        job = self.get(job_id)
+
+        if job.status != "queued":
+            return
+
+        pending = self._pending.pop(job_id, None)
+
+        if pending is None:
+            return
+
+        module, config, inputs = pending
+        task = asyncio.create_task(self._run(job, module, config, inputs))
+        self._running[job_id] = task
+
+        await task
 
     async def _run(self, job: Task, module: Module, config: BaseModel, inputs: BaseModel) -> None:
         """Run a module and update its job state.
@@ -96,7 +124,6 @@ class Executor:
 
         except asyncio.CancelledError:
             job.status = "cancelled"
-            context.log("Job cancelled", "WARNING")
 
         except Exception as exc:
             job.error = str(exc)
@@ -128,7 +155,7 @@ class Executor:
         return job
 
     def cancel(self, job_id: str) -> Task:
-        """Cancel an active job.
+        """Cancel a queued or running job.
 
         Inputs:
             job_id: Job identifier
@@ -139,15 +166,23 @@ class Executor:
         job = self.get(job_id)
         task = self._running.get(job_id)
 
-        if job.status not in ("pending", "running") or task is None or task.done():
+        if job.status not in ("queued", "running"):
             raise ValueError(f"Job cannot be cancelled: {job_id}")
 
-        task.cancel()
-        self._running.pop(job_id, None)
+        if task is None:
+            if job.status != "queued":
+                raise ValueError(f"Job cannot be cancelled: {job_id}")
+
+            self._pending.pop(job_id, None)
+        elif task.done():
+            raise ValueError(f"Job cannot be cancelled: {job_id}")
+        else:
+            task.cancel()
 
         job.status = "cancelled"
         job.completed_at = datetime.now(timezone.utc)
 
         save_job(job)
+        save_log(job_id, "Job cancelled", "WARNING")
 
         return job

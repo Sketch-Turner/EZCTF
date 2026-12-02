@@ -69,10 +69,12 @@ def initialize_database() -> None:
         connection.execute("""
             UPDATE jobs
             SET status = 'failed',
-                error = 'Backend restarted during job',
-                completed_at = CURRENT_TIMESTAMP
-            WHERE status IN ('pending', 'running')
-        """)
+                error = 'Backend restarted before job completed',
+                completed_at = ?
+            WHERE status IN ('pending', 'queued', 'running')
+        """, (
+            datetime.now(timezone.utc),
+        ))
 
 
 def save_job(task: Task) -> None:
