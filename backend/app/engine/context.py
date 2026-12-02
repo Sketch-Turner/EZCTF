@@ -4,11 +4,12 @@ import asyncio
 
 
 class ExecutionContext:
-    def __init__(self, execution_id: str, module_name: str, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None]):
+    def __init__(self, execution_id: str, module_name: str, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None], output_callback: Callable[[dict], None]):
         self.execution_id = execution_id
         self.module_name = module_name
         self._log_callback = log_callback
         self._progress_callback = progress_callback
+        self._output_callback = output_callback
 
     def log(self, message: str, level: str = "INFO") -> None:
         """Record an execution log.
@@ -36,6 +37,17 @@ class ExecutionContext:
             raise ValueError("Invalid progress values")
 
         self._progress_callback(current, total)
+
+    def update_output(self, output: dict) -> None:
+        """Persist intermediate execution output.
+
+        Inputs:
+            output: Current output snapshot
+
+        Returns:
+            None
+        """
+        self._output_callback(output)
 
     async def check_cancelled(self) -> None:
         """Raise CancelledError if execution has been cancelled.

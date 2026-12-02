@@ -72,11 +72,16 @@ class Executor:
             execution.progress_total = total
             save_execution(execution)
 
+        def output_callback(output: dict) -> None:
+            execution.output = output
+            save_execution(execution)
+
         context = ExecutionContext(
             execution.execution_id,
             execution.module,
             log_callback,
-            progress_callback
+            progress_callback,
+            output_callback
         )
 
         context.log("Execution started")

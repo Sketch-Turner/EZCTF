@@ -57,6 +57,12 @@ class Ping(Module):
                 raise
 
             results.append(returncode == 0)
+            context.update_output({
+                "host": inputs.host,
+                "results": results.copy(),
+                "successful": results.count(True),
+                "failed": results.count(False)
+            })
             context.progress(i + 1, config.count)
 
         context.log(f"Completed: {results.count(True)}/{config.count} successful")
