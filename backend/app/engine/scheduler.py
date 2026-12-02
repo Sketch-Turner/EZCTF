@@ -5,24 +5,31 @@ from collections.abc import Awaitable, Callable
 
 
 class JobScheduler:
-    def __init__(self):
+    def __init__(self, max_workers: int = 5):
+        if max_workers < 1:
+            raise ValueError("max_workers must be at least 1")
+
+        self.max_workers = max_workers
         self.queue = asyncio.Queue()
-        self._worker = None
+        self._workers = []
         self._handler = None
 
     async def start(self, handler: Callable[[str], Awaitable[None]]) -> None:
-        """Start the scheduler worker.
+        """Start scheduler workers.
 
         Inputs:
             handler: Async function that dispatches a job
         Returns:
             None
         """
-        if self._worker is not None:
+        if self._workers:
             raise RuntimeError("Scheduler is already running")
 
         self._handler = handler
-        self._worker = asyncio.create_task(self._run())
+        self._workers = [
+            asyncio.create_task(self._run())
+            for _ in range(self.max_workers)
+        ]
 
     async def submit(self, job_id: str) -> None:
         """Add a job to the execution queue.
@@ -32,26 +39,28 @@ class JobScheduler:
         Returns:
             None
         """
-        if self._worker is None:
+        if not self._workers:
             raise RuntimeError("Scheduler is not running")
 
         await self.queue.put(job_id)
 
     async def stop(self) -> None:
-        """Stop the scheduler after processing queued jobs.
+        """Stop workers after processing queued jobs.
 
         Returns:
             None
         """
-        if self._worker is None:
+        if not self._workers:
             return
 
-        await self.queue.put(None)
-        await self._worker
-        self._worker = None
+        for _ in self._workers:
+            await self.queue.put(None)
+
+        await asyncio.gather(*self._workers)
+        self._workers = []
 
     async def _run(self) -> None:
-        """Process queued jobs sequentially.
+        """Process queued jobs.
 
         Returns:
             None
