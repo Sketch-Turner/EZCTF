@@ -1,18 +1,19 @@
-from fastapi import FastAPI
-
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field, ValidationError
 
 from app.engine.executor import Executor
 from app.modules.registry import registry
 
-class ExecuteRequest(BaseModel):
-    module: str
-    config: dict = {}
-    inputs: dict = {}
-
-executor = Executor(registry)
 
 app = FastAPI(title="EZCTF API")
+executor = Executor(registry)
+
+
+class ExecuteRequest(BaseModel):
+    module: str
+    config: dict = Field(default_factory=dict)
+    inputs: dict = Field(default_factory=dict)
+
 
 @app.get("/api/health")
 async def health():
@@ -23,6 +24,22 @@ async def health():
 async def get_modules():
     return registry.list()
 
-@app.post("/api/execute")
+
+@app.post("/api/execute", status_code=202)
 async def execute_module(request: ExecuteRequest):
-    return await executor.execute(request.module, request.config, request.inputs)
+    try:
+        execution = executor.start(request.module, request.config, request.inputs)
+        return execution.model_dump(mode="json")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors(include_context=False))
+
+
+@app.get("/api/executions/{execution_id}")
+async def get_execution(execution_id: str):
+    try:
+        execution = executor.get(execution_id)
+        return execution.model_dump(mode="json")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
