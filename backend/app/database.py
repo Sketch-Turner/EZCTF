@@ -117,6 +117,20 @@ def save_job(task: Task) -> None:
         ))
 
 
+def row_to_job(row: sqlite3.Row) -> Task:
+    """Convert a database row into a Task.
+
+    Inputs:
+        row: SQLite job row
+
+    Returns:
+        Task: Deserialized job
+    """
+    data = dict(row)
+    data["output"] = json.loads(data["output"]) if data["output"] else None
+    return Task.model_validate(data)
+
+
 def get_job(job_id: str) -> Task | None:
     """Retrieve an job record.
 
@@ -135,18 +149,7 @@ def get_job(job_id: str) -> Task | None:
     if row is None:
         return None
 
-    return Task(
-        job_id=row["job_id"],
-        module=row["module"],
-        status=row["status"],
-        output=json.loads(row["output"]) if row["output"] else None,
-        error=row["error"],
-        progress_current=row["progress_current"],
-        progress_total=row["progress_total"],
-        created_at=row["created_at"],
-        started_at=row["started_at"],
-        completed_at=row["completed_at"]
-    )
+    return row_to_job(row) if row else None
 
 
 def list_jobs(status: str | None = None) -> list[Task]:
@@ -169,7 +172,7 @@ def list_jobs(status: str | None = None) -> list[Task]:
                 "SELECT * FROM jobs ORDER BY created_at DESC"
             ).fetchall()
 
-    return [Task.model_validate(dict(row)) for row in rows]
+    return [row_to_job(row) for row in rows]
 
 
 def save_log(job_id: str, message: str, level: str = "INFO") -> None:
