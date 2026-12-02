@@ -164,7 +164,7 @@ def save_log(execution_id: str, message: str, level: str = "INFO") -> None:
             INSERT INTO execution_logs (execution_id, timestamp, level, message)
             VALUES (?, ?, ?, ?)
             """,
-            (execution_id, datetime.now(timezone.utc).isoformat(), level, message)
+            (execution_id, datetime.now(timezone.utc), level, message)
         )
 
 def get_logs(execution_id: str) -> list[dict]:
