@@ -10,6 +10,7 @@ EZCTF/
 │   │   │   ├── __init__.py
 │   │   │   ├── context.py          # Job context passed to modules
 │   │   │   ├── scheduler.py        # Task scheduling and concurrency
+|   |   |   ├── process.py          # Subprocess management
 │   │   │   ├── executor.py         # Module execution
 │   │   │   └── events.py           # Event creation and dispatch
 │   │   │
@@ -19,6 +20,7 @@ EZCTF/
 │   │   │   ├── registry.py         # Available module registration
 │   │   │   └── examples/
 │   │   │       ├── __init__.py
+│   │   │       ├── io_test.py
 │   │   │       └── ping.py
 │   │   │
 │   │   └── models/
