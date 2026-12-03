@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 
 from app.engine.context import JobContext
 from app.modules.base import Module
+from app.engine.process import ProcessTimeoutError
+from app.engine.process import ProcessCancelledError
 
 
 class IOTestConfig(BaseModel):
@@ -98,14 +100,21 @@ class IOTest(Module):
                 on_stdout=on_stdout,
                 on_stderr=on_stderr
             )
-        except asyncio.TimeoutError:
+        except ProcessTimeoutError as exc:
             context.log("Process timed out", "WARNING")
             return IOTestOutput(
-                stdout="",
-                stderr="",
-                returncode=None,
+                stdout=exc.result.stdout,
+                stderr=exc.result.stderr,
+                returncode=exc.result.returncode,
                 timed_out=True
             )
+        except ProcessCancelledError as exc:
+            context.update_output({
+                "stdout": exc.result.stdout,
+                "stderr": exc.result.stderr,
+                "returncode": exc.result.returncode
+            })
+            raise
 
         context.log(f"Process exited with code {result.returncode}")
 
