@@ -101,7 +101,9 @@ class Executor:
             save_job(job)
 
         def output_callback(output: dict) -> None:
-            job.output = output
+            if job.output is None:
+                job.output = {}
+            job.output.update(output)
             save_job(job)
 
         context = JobContext(
