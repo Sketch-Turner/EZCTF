@@ -1,36 +1,41 @@
 
+import asyncio
 import sys
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.engine.context import JobContext
 from app.modules.base import Module
 
 
 class IOTestConfig(BaseModel):
-    timeout: float = 10.0
+    timeout: float = Field(default=2.0, gt=0)
+    output_lines: int = Field(default=1000, ge=1, le=10000)
 
 
 class IOTestInput(BaseModel):
+    scenario: Literal["streams", "timeout", "nonzero", "large_output", "cancel"] = "streams"
     message: str = "IO test"
 
 
 class IOTestOutput(BaseModel):
     stdout: str
     stderr: str
-    returncode: int
+    returncode: int | None
+    timed_out: bool = False
 
 
 class IOTest(Module):
     name = "io_test"
-    description = "Test subprocess stdout and stderr handling"
+    description = "Test subprocess execution and I/O handling"
     version = "1.0.0"
     config_schema = IOTestConfig
     input_schema = IOTestInput
     output_schema = IOTestOutput
 
     async def execute(self, context: JobContext, config: IOTestConfig, inputs: IOTestInput) -> IOTestOutput:
-        """Test subprocess input/output handling.
+        """Test subprocess execution scenarios.
 
         Inputs:
             context: JobContext
@@ -38,25 +43,69 @@ class IOTest(Module):
             inputs: IOTestInput
 
         Returns:
-            IOTestOutput: Captured process output
+            IOTestOutput: Process output and exit status
         """
-        context.log("Starting IO test")
+        context.log(f"Starting IO test: {inputs.scenario}")
 
-        result = await context.process.run(
-            [
-                sys.executable,
-                "-u",
-                "-c",
+        if inputs.scenario == "streams":
+            command = [
+                sys.executable, "-u", "-c",
+                f"import sys; print({inputs.message!r}); print({('stderr: ' + inputs.message)!r}, file=sys.stderr)"
+            ]
+            on_stdout = lambda line: context.log(f"stdout: {line}")
+            on_stderr = lambda line: context.log(f"stderr: {line}", "WARNING")
+
+        elif inputs.scenario == "timeout":
+            command = [
+                sys.executable, "-u", "-c",
+                "import time; print('Starting long process', flush=True); time.sleep(30)"
+            ]
+            on_stdout = None
+            on_stderr = None
+
+        elif inputs.scenario == "nonzero":
+            command = [
+                sys.executable, "-u", "-c",
+                "import sys; print('Process output'); print('Process error', file=sys.stderr); sys.exit(7)"
+            ]
+            on_stdout = None
+            on_stderr = None
+
+        elif inputs.scenario == "large_output":
+            command = [
+                sys.executable, "-u", "-c",
                 (
                     "import sys; "
-                    f"print({inputs.message!r}); "
-                    f"print({('stderr: ' + inputs.message)!r}, file=sys.stderr)"
+                    f"[(sys.stdout.write('x' * 1024 + '\\n'), "
+                    f"sys.stderr.write('y' * 1024 + '\\n')) for _ in range({config.output_lines})]"
                 )
-            ],
-            timeout=config.timeout,
-            on_stdout=lambda line: context.log(f"stdout: {line}"),
-            on_stderr=lambda line: context.log(f"stderr: {line}", "WARNING")
-        )
+            ]
+            on_stdout = None
+            on_stderr = None
+
+        else:  # cancel
+            command = [
+                sys.executable, "-u", "-c",
+                "import time; print('Waiting for cancellation', flush=True); time.sleep(60)"
+            ]
+            on_stdout = lambda line: context.log(line)
+            on_stderr = None
+
+        try:
+            result = await context.process.run(
+                command,
+                timeout=config.timeout if inputs.scenario != "cancel" else None,
+                on_stdout=on_stdout,
+                on_stderr=on_stderr
+            )
+        except asyncio.TimeoutError:
+            context.log("Process timed out", "WARNING")
+            return IOTestOutput(
+                stdout="",
+                stderr="",
+                returncode=None,
+                timed_out=True
+            )
 
         context.log(f"Process exited with code {result.returncode}")
 
