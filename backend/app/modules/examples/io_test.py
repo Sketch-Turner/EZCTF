@@ -152,6 +152,8 @@ class IOTest(Module):
             on_stderr = handle_stderr
 
         try:
+            timeout = config.timeout if inputs.scenario != "cancel" else None
+            print(f"(IOTest.execute) Process timeout: {timeout!r} Config timeout: {config.timeout!r}")
             result = await context.process.run(
                 command,
                 timeout=config.timeout if inputs.scenario != "cancel" else None,
