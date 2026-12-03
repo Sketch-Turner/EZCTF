@@ -19,7 +19,7 @@ class Executor:
         self.jobs = {}
         self._running = {}
         self._pending = {}
-        self.scheduler = JobScheduler()
+        self.scheduler = JobScheduler(max_workers=2)
 
     async def start(self, module_name: str, config: dict, inputs: dict) -> Task:
         """Validate and queue a module job.
