@@ -17,7 +17,7 @@ class IOTestConfig(BaseModel):
 
 
 class IOTestInput(BaseModel):
-    scenario: Literal["streams", "timeout", "nonzero", "large_output", "cancel"] = "streams"
+    scenario: Literal["streams", "timeout", "nonzero", "large_output", "process_tree", "cancel"] = "streams"
     message: str = "IO test"
 
 
@@ -84,6 +84,41 @@ class IOTest(Module):
             ]
             on_stdout = None
             on_stderr = None
+
+        elif inputs.scenario == "process_tree":
+            command = [
+                sys.executable,
+                "-c",
+                """
+        import subprocess
+        import sys
+        import time
+
+        child = subprocess.Popen([
+            sys.executable,
+            "-c",
+            '''
+        import subprocess
+        import sys
+        import time
+
+        grandchild = subprocess.Popen([
+            sys.executable,
+            "-c",
+            "import os, time; print(f'GRANDCHILD:{os.getpid()}', flush=True); time.sleep(300)"
+        ])
+
+        print(f"GRANDCHILD_PID:{grandchild.pid}", flush=True)
+        print(f"CHILD:{os.getpid()}", flush=True)
+        time.sleep(300)
+        '''
+        ])
+
+        print(f"CHILD_PID:{child.pid}", flush=True)
+        print(f"PARENT:{__import__('os').getpid()}", flush=True)
+        time.sleep(300)
+        """
+            ]
 
         else:  # cancel
             command = [
