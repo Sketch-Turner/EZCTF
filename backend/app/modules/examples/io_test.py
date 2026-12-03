@@ -47,6 +47,23 @@ class IOTest(Module):
         Returns:
             IOTestOutput: Process output and exit status
         """
+        stdout = []
+        stderr = []
+
+        def handle_stdout(line: str) -> None:
+            stdout.append(line)
+            context.log(line)
+            context.update_output({
+                "stdout": "\n".join(stdout) + "\n",
+            })
+
+        def handle_stderr(line: str) -> None:
+            stderr.append(line)
+            context.log(line, "WARNING")
+            context.update_output({
+                "stderr": "\n".join(stderr) + "\n",
+            })
+
         context.log(f"Starting IO test: {inputs.scenario}")
 
         if inputs.scenario == "streams":
@@ -90,57 +107,44 @@ class IOTest(Module):
                 sys.executable,
                 "-c",
                 """
-        import subprocess
-        import sys
-        import time
+                import subprocess
+                import sys
+                import time
 
-        child = subprocess.Popen([
-            sys.executable,
-            "-c",
-            '''
-        import subprocess
-        import sys
-        import time
+                child = subprocess.Popen([
+                    sys.executable,
+                    "-c",
+                    '''
+                import subprocess
+                import sys
+                import time
 
-        grandchild = subprocess.Popen([
-            sys.executable,
-            "-c",
-            "import os, time; print(f'GRANDCHILD:{os.getpid()}', flush=True); time.sleep(300)"
-        ])
+                grandchild = subprocess.Popen([
+                    sys.executable,
+                    "-c",
+                    "import os, time; print(f'GRANDCHILD:{os.getpid()}', flush=True); time.sleep(300)"
+                ])
 
-        print(f"GRANDCHILD_PID:{grandchild.pid}", flush=True)
-        print(f"CHILD:{os.getpid()}", flush=True)
-        time.sleep(300)
-        '''
-        ])
+                print(f"GRANDCHILD_PID:{grandchild.pid}", flush=True)
+                print(f"CHILD:{os.getpid()}", flush=True)
+                time.sleep(300)
+                '''
+                ])
 
-        print(f"CHILD_PID:{child.pid}", flush=True)
-        print(f"PARENT:{__import__('os').getpid()}", flush=True)
-        time.sleep(300)
-        """
+                print(f"CHILD_PID:{child.pid}", flush=True)
+                print(f"PARENT:{__import__('os').getpid()}", flush=True)
+                time.sleep(300)
+                """
             ]
+
+            on_stdout = handle_stdout
+            on_stderr = handle_stderr
 
         else:  # cancel
             command = [
                 sys.executable, "-u", "-c",
                 "import time; print('Waiting for cancellation', flush=True)\nwhile True:\n\ttime.sleep(300)"
             ]
-            stdout = []
-            stderr = []
-
-            def handle_stdout(line: str) -> None:
-                stdout.append(line)
-                context.log(line)
-                context.update_output({
-                    "stdout": "\n".join(stdout) + "\n",
-                })
-
-            def handle_stderr(line: str) -> None:
-                stderr.append(line)
-                context.log(line, "WARNING")
-                context.update_output({
-                    "stderr": "\n".join(stderr) + "\n",
-                })
 
             on_stdout = handle_stdout
             on_stderr = handle_stderr
