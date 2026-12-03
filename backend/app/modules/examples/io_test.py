@@ -90,8 +90,25 @@ class IOTest(Module):
                 sys.executable, "-u", "-c",
                 "import time; print('Waiting for cancellation', flush=True)\nwhile True:\n\ttime.sleep(300)"
             ]
-            on_stdout = lambda line: context.log(line)
-            on_stderr = None
+            stdout = []
+            stderr = []
+
+            def handle_stdout(line: str) -> None:
+                stdout.append(line)
+                context.log(line)
+                context.update_output({
+                    "stdout": "\n".join(stdout) + "\n",
+                })
+
+            def handle_stderr(line: str) -> None:
+                stderr.append(line)
+                context.log(line, "WARNING")
+                context.update_output({
+                    "stderr": "\n".join(stderr) + "\n",
+                })
+
+            on_stdout = handle_stdout
+            on_stderr = handle_stderr
 
         try:
             result = await context.process.run(
