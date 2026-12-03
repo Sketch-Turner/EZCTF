@@ -84,7 +84,6 @@ class SubprocessManager:
             )
 
         try:
-            print(f"(SubprocessManager.run) Process timeout: {timeout!r}")
             await asyncio.wait_for(process.wait(), timeout=timeout)
         except asyncio.TimeoutError as exc:
             await self._terminate(process)

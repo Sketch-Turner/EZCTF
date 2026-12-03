@@ -3,7 +3,7 @@ import asyncio
 import sys
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.engine.context import JobContext
 from app.modules.base import Module
@@ -12,8 +12,15 @@ from app.engine.process import ProcessCancelledError
 
 
 class IOTestConfig(BaseModel):
-    timeout: float = Field(default=2.0, gt=0)
+    timeout: float = Field(default=2.0, ge=-1)
     output_lines: int = Field(default=1000, ge=1, le=10000)
+
+    @field_validator("timeout")
+    @classmethod
+    def validate_timeout(cls, value: float) -> float:
+        if -1 < value <= 0:
+            raise ValueError("Timeout must be -1 or greater than 0")
+        return value
 
 
 class IOTestInput(BaseModel):
@@ -152,11 +159,9 @@ class IOTest(Module):
             on_stderr = handle_stderr
 
         try:
-            timeout = config.timeout if inputs.scenario != "cancel" else None
-            print(f"(IOTest.execute) Process timeout: {timeout!r} Config timeout: {config.timeout!r}")
             result = await context.process.run(
                 command,
-                timeout=config.timeout if inputs.scenario != "cancel" else None,
+                timeout=config.timeout if config.timeout != -1 else None,
                 on_stdout=on_stdout,
                 on_stderr=on_stderr
             )
