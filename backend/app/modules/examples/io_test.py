@@ -86,7 +86,7 @@ class IOTest(Module):
         else:  # cancel
             command = [
                 sys.executable, "-u", "-c",
-                "import time; print('Waiting for cancellation', flush=True); time.sleep(60)"
+                "import time; print('Waiting for cancellation', flush=True); while True:\n\tpass"
             ]
             on_stdout = lambda line: context.log(line)
             on_stderr = None
