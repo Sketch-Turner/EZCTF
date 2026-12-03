@@ -159,6 +159,7 @@ class IOTest(Module):
             on_stderr = handle_stderr
 
         try:
+            print(f"Config: {config.timeout}\nTimeout: {config.timeout if config.timeout != -1 else None}")
             result = await context.process.run(
                 command,
                 timeout=config.timeout if config.timeout != -1 else None,
