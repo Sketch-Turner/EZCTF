@@ -2,6 +2,8 @@
 from collections.abc import Callable
 import asyncio
 
+from app.engine.process import SubprocessManager
+
 
 class JobContext:
     def __init__(self, job_id: str, module_name: str, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None], output_callback: Callable[[dict], None]):
@@ -10,6 +12,7 @@ class JobContext:
         self._log_callback = log_callback
         self._progress_callback = progress_callback
         self._output_callback = output_callback
+        self.process = SubprocessManager()
 
     def log(self, message: str, level: str = "INFO") -> None:
         """Record an job log.
