@@ -110,6 +110,7 @@ class IOTest(Module):
                 import subprocess
                 import sys
                 import time
+                import os
 
                 child = subprocess.Popen([
                     sys.executable,
@@ -118,6 +119,7 @@ class IOTest(Module):
                 import subprocess
                 import sys
                 import time
+                import os
 
                 grandchild = subprocess.Popen([
                     sys.executable,
@@ -132,7 +134,7 @@ class IOTest(Module):
                 ])
 
                 print(f"CHILD_PID:{child.pid}", flush=True)
-                print(f"PARENT:{__import__('os').getpid()}", flush=True)
+                print(f"PARENT:{os.getpid()}", flush=True)
                 time.sleep(300)
                 """
             ]
