@@ -5,12 +5,13 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
-from app.database import get_job, save_job, save_log, save_event
+from app.database import get_job, save_job, save_log
 from app.engine.context import JobContext
 from app.models.task import Task
 from app.modules.base import Module
 from app.modules.registry import ModuleRegistry
 from app.engine.scheduler import JobScheduler
+from app.engine.dispatcher import EventDispatcher
 
 
 class Executor:
@@ -20,6 +21,7 @@ class Executor:
         self._running = {}
         self._pending = {}
         self.scheduler = JobScheduler(max_workers=2)
+        self.dispatcher = EventDispatcher(registry, self)
 
     async def start(self, module_name: str, config: dict, inputs: dict) -> Task:
         """Validate and queue a module job.
@@ -112,7 +114,7 @@ class Executor:
             log_callback=log_callback,
             progress_callback=progress_callback,
             output_callback=output_callback,
-            event_callback=save_event
+            event_callback=self.dispatcher.publish
         )
 
         context.log("Job started")

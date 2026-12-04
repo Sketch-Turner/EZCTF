@@ -1,5 +1,5 @@
 
-from collections.abc import Callable
+from collections.abc import Callable, Awaitable
 import asyncio
 
 from app.engine.process import SubprocessManager
@@ -7,7 +7,7 @@ from app.models.event import Event
 
 
 class JobContext:
-    def __init__(self, job_id: str, module_name: str, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None], output_callback: Callable[[dict], None], event_callback: Callable[[Event], None]):
+    def __init__(self, job_id: str, module_name: str, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None], output_callback: Callable[[dict], None], event_callback: Callable[[Event], Awaitable[None]]):
         self.job_id = job_id
         self.module_name = module_name
         self._log_callback = log_callback
@@ -67,7 +67,7 @@ class JobContext:
             raise asyncio.CancelledError
 
 
-    def publish_event(self, event_type: str, payload: dict) -> Event:
+    async def publish_event(self, event_type: str, payload: dict) -> Event:
         """Publish an event.
 
         Inputs:
@@ -83,5 +83,5 @@ class JobContext:
             event_type=event_type,
             payload=payload
         )
-        self._event_callback(event)
+        await self._event_callback(event)
         return event

@@ -12,7 +12,7 @@ EZCTF/
 │   │   │   ├── scheduler.py        # Task scheduling and concurrency
 |   |   |   ├── process.py          # Subprocess management
 │   │   │   ├── executor.py         # Module execution
-│   │   │   └── events.py           # Event creation and dispatch
+│   │   │   └── dispatcher.py       # Event creation and dispatch
 │   │   │
 │   │   ├── modules/
 │   │   │   ├── __init__.py

@@ -55,6 +55,21 @@ class ModuleRegistry:
         ]
 
 
+    def subscribers(self, event_type: str) -> list[Module]:
+        """Find modules subscribed to an event type.
+
+        Inputs:
+            event_type: Event type identifier
+
+        Returns:
+            list[Module]: Subscribed modules
+        """
+        return [
+            module for module in self._modules.values()
+            if event_type in module.event_subscriptions
+        ]
+
+
 registry = ModuleRegistry()
 registry.register(Ping())
 registry.register(IOTest())
