@@ -18,6 +18,7 @@ async def test_workflow_job_association():
     from app.database import save_workflow
     save_workflow(workflow)
 
+    await executor.scheduler.start(executor._dispatch)
     job = await executor.start(
         "Ping",
         {"count": 1},
@@ -33,7 +34,6 @@ async def test_workflow_job_association():
     filtered_jobs = list_jobs(workflow_id=workflow_id)
     assert any(item.job_id == job.job_id for item in filtered_jobs)
 
-    await executor.scheduler.start(executor._dispatch)
     try:
         await executor.scheduler.queue.join()
     finally:
