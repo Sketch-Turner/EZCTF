@@ -30,7 +30,7 @@ class EventDispatcher:
         await self.dispatch(event)
 
     async def dispatch(self, event: Event) -> None:
-        """Schedule jobs for modules subscribed to an event.
+        """Schedule jobs for modules subscribed to an event type.
 
         Inputs:
             event: Persisted event to dispatch
@@ -38,23 +38,27 @@ class EventDispatcher:
         Returns:
             None
         """
-        for module in self.registry.subscribers(event.event_type):
+        subscribers = self.registry.subscribers(event.event_type)
+
+        logging.info(
+            "Dispatching event %s (%s): %s subscribers",
+            event.event_id,
+            event.event_type,
+            len(subscribers)
+        )
+
+        for module in subscribers:
+            logging.info("Dispatching to module: %s", module.name)
+
             try:
                 module.input_schema.model_validate(event.payload)
                 module.config_schema.model_validate({})
 
-                await self.executor.start(module.name, {}, event.payload)
+                job = await self.executor.start(module.name, {}, event.payload)
+
+                logging.info("Created downstream job: %s", job.job_id)
 
             except ValidationError as exc:
-                logging.warning(
-                    "Skipping module %s for event %s: incompatible input or configuration: %s",
-                    module.name,
-                    event.event_id,
-                    exc
-                )
+                logging.warning("Module %s rejected event: %s", module.name, exc)
             except Exception:
-                logging.exception(
-                    "Failed to dispatch event %s to module %s",
-                    event.event_id,
-                    module.name
-                )
+                logging.exception("Failed to dispatch event to %s", module.name)
