@@ -283,12 +283,16 @@ def get_event(event_id: str) -> Event | None:
     return Event.model_validate(data)
 
 
-def list_events(workflow_id: str | None = None, job_id: str | None = None) -> list[Event]:
+
+def list_events(workflow_id: str | None = None, job_id: str | None = None, event_type: str | None = None, limit: int = 100, offset: int = 0) -> list[Event]:
     """List persisted events.
 
     Inputs:
         workflow_id: Optional workflow identifier
         job_id: Optional job identifier
+        event_type: Optional event type
+        limit: Maximum number of events
+        offset: Number of events to skip
 
     Returns:
         list[Event]: Matching events
@@ -304,7 +308,12 @@ def list_events(workflow_id: str | None = None, job_id: str | None = None) -> li
         query += " AND job_id = ?"
         params.append(job_id)
 
-    query += " ORDER BY created_at ASC"
+    if event_type is not None:
+        query += " AND event_type = ?"
+        params.append(event_type)
+
+    query += " ORDER BY created_at DESC, event_id DESC LIMIT ? OFFSET ?"
+    params.extend([limit, offset])
 
     with get_connection() as connection:
         rows = connection.execute(query, params).fetchall()
