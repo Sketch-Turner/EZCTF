@@ -1,10 +1,13 @@
+from datetime import datetime, timezone
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
 
 from app.engine.executor import Executor
 from app.modules.registry import registry
-from contextlib import asynccontextmanager
-from app.database import initialize_database, get_logs, list_jobs, get_event, list_events
+from app.database import initialize_database, get_logs, list_jobs, get_event, list_events, save_workflow, get_workflow, list_workflows
+from app.models.workflow import Workflow, WorkflowModule
 
 
 executor = Executor(registry)
@@ -23,6 +26,23 @@ class ExecuteRequest(BaseModel):
     module: str
     config: dict = Field(default_factory=dict)
     inputs: dict = Field(default_factory=dict)
+
+
+class WorkflowRequest(BaseModel):
+    name: str
+    description: str = ""
+    modules: list[WorkflowModule] = Field(default_factory=list)
+
+
+def validate_workflow_modules(modules: list[WorkflowModule]) -> None:
+    """Validate workflow module names and configurations.
+
+    Inputs:
+        modules: Workflow module configurations
+    """
+    for item in modules:
+        module = registry.get(item.module_name)
+        module.config_schema.model_validate(item.config)
 
 
 @app.get("/api/health")
@@ -99,3 +119,54 @@ async def api_get_event(event_id: str):
         raise HTTPException(status_code=404, detail="Event not found")
 
     return event
+
+
+@app.post("/api/workflows", status_code=201)
+async def create_workflow(request: WorkflowRequest):
+    try:
+        validate_workflow_modules(request.modules)
+        workflow = Workflow(**request.model_dump())
+        save_workflow(workflow)
+        return workflow.model_dump(mode="json")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"Module not found: {exc}")
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors(include_context=False))
+
+
+@app.get("/api/workflows")
+async def api_list_workflows():
+    return [workflow.model_dump(mode="json") for workflow in list_workflows()]
+
+
+@app.get("/api/workflows/{workflow_id}")
+async def api_get_workflow(workflow_id: str):
+    workflow = get_workflow(workflow_id)
+
+    if workflow is None:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    return workflow.model_dump(mode="json")
+
+
+@app.put("/api/workflows/{workflow_id}")
+async def update_workflow(workflow_id: str, request: WorkflowRequest):
+    workflow = get_workflow(workflow_id)
+
+    if workflow is None:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    try:
+        validate_workflow_modules(request.modules)
+
+        workflow.name = request.name
+        workflow.description = request.description
+        workflow.modules = request.modules
+        workflow.updated_at = datetime.now(timezone.utc)
+
+        save_workflow(workflow)
+        return workflow.model_dump(mode="json")
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"Module not found: {exc}")
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors(include_context=False))
