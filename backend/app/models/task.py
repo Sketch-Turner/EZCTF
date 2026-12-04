@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 class Task(BaseModel):
     job_id: str
+    workflow_id: str | None = None
     module: str
     status: Literal["pending", "queued", "running", "completed", "failed", "cancelled"] = "pending"
     output: dict | None = None

@@ -23,7 +23,7 @@ class Executor:
         self.scheduler = JobScheduler(max_workers=2)
         self.dispatcher = EventDispatcher(registry, self)
 
-    async def start(self, module_name: str, config: dict, inputs: dict) -> Task:
+    async def start(self, module_name: str, config: dict, inputs: dict, workflow_id: str | None = None) -> Task:
         """Validate and queue a module job.
 
         Inputs:
@@ -41,6 +41,7 @@ class Executor:
         job = Task(
             job_id=str(uuid4()),
             module=module_name,
+            workflow_id=workflow_id,
             status="queued",
             created_at=datetime.now(timezone.utc)
         )
@@ -110,6 +111,7 @@ class Executor:
 
         context = JobContext(
             job_id=job.job_id,
+            workflow_id=job.workflow_id,
             module_name=job.module,
             log_callback=log_callback,
             progress_callback=progress_callback,

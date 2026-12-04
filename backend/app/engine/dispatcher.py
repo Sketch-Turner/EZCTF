@@ -43,7 +43,7 @@ class EventDispatcher:
                 module.input_schema.model_validate(event.payload)
                 module.config_schema.model_validate({})
 
-                job = await self.executor.start(module.name, {}, event.payload)
+                job = await self.executor.start(module.name, {}, event.payload, workflow_id=event.workflow_id)
 
                 save_log(job.job_id, f"Event received: {event.event_type} ({event.event_id})")
 

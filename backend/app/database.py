@@ -45,6 +45,7 @@ def initialize_database() -> None:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS jobs (
                 job_id TEXT PRIMARY KEY,
+                workflow_id TEXT,
                 module TEXT NOT NULL,
                 status TEXT NOT NULL,
                 output TEXT,
@@ -104,24 +105,21 @@ def initialize_database() -> None:
 
 
 def save_job(task: Task) -> None:
-    """Insert or update an job record.
+    """Insert or update a job record.
 
     Inputs:
         task: Job record
-
-    Returns:
-        None
     """
-
     with get_connection() as connection:
         connection.execute("""
             INSERT INTO jobs (
-                job_id, module, status, output, error,
+                job_id, module, workflow_id, status, output, error,
                 progress_current, progress_total,
                 created_at, started_at, completed_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(job_id) DO UPDATE SET
+                workflow_id = excluded.workflow_id,
                 status = excluded.status,
                 output = excluded.output,
                 error = excluded.error,
@@ -132,6 +130,7 @@ def save_job(task: Task) -> None:
         """, (
             task.job_id,
             task.module,
+            task.workflow_id,
             task.status,
             json.dumps(task.output) if task.output is not None else None,
             task.error,
@@ -178,7 +177,7 @@ def get_job(job_id: str) -> Task | None:
     return row_to_job(row) if row else None
 
 
-def list_jobs(status: str | None = None, module: str | None = None, limit: int = 100, offset: int = 0) -> list[Task]:
+def list_jobs(status: str | None = None, module: str | None = None, workflow_id: str | None = None, limit: int = 100, offset: int = 0) -> list[Task]:
     """List persisted jobs with optional filters and pagination.
 
     Inputs:
@@ -200,6 +199,10 @@ def list_jobs(status: str | None = None, module: str | None = None, limit: int =
     if module is not None:
         query += " AND module = ?"
         params.append(module)
+
+    if workflow_id is not None:
+        query += " AND workflow_id = ?"
+        params.append(workflow_id)
 
     query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])

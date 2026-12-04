@@ -1,0 +1,63 @@
+import asyncio
+
+from app.database import get_job, list_jobs, get_event, list_events
+from app.engine.executor import Executor
+from app.models.workflow import Workflow
+from app.modules.registry import registry
+
+
+async def test_workflow_job_association():
+    executor = Executor(registry)
+
+    workflow_id = "test-workflow-001"
+    workflow = Workflow(
+        workflow_id=workflow_id,
+        name="Workflow Job Test"
+    )
+
+    from app.database import save_workflow
+    save_workflow(workflow)
+
+    job = await executor.start(
+        "ping",
+        {"count": 1},
+        {"host": "127.0.0.11"},
+        workflow_id=workflow_id
+    )
+
+    assert job.workflow_id == workflow_id
+
+    persisted_job = get_job(job.job_id)
+    assert persisted_job.workflow_id == workflow_id
+
+    filtered_jobs = list_jobs(workflow_id=workflow_id)
+    assert any(item.job_id == job.job_id for item in filtered_jobs)
+
+    await executor.scheduler.start(executor._dispatch)
+    try:
+        await executor.scheduler.queue.join()
+    finally:
+        await executor.scheduler.stop()
+
+    events = list_events(job_id=job.job_id)
+
+    assert events
+    assert all(event.workflow_id == workflow_id for event in events)
+
+    for event in events:
+        persisted_event = get_event(event.event_id)
+        assert persisted_event.workflow_id == workflow_id
+
+    subscriber_jobs = [
+        item for item in list_jobs(workflow_id=workflow_id)
+        if item.job_id != job.job_id
+    ]
+
+    assert subscriber_jobs
+    assert all(item.workflow_id == workflow_id for item in subscriber_jobs)
+
+    print("Workflow job association test passed")
+
+
+if __name__ == "__main__":
+    asyncio.run(test_workflow_job_association())
