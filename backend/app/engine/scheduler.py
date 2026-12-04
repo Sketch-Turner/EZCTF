@@ -1,6 +1,5 @@
 
 import asyncio
-import logging
 from collections.abc import Awaitable, Callable
 
 
@@ -74,6 +73,6 @@ class JobScheduler:
 
                 await self._handler(job_id)
             except Exception:
-                logging.exception("Error dispatching job %s", job_id)
+                print("Error dispatching job %s", job_id)
             finally:
                 self.queue.task_done()

@@ -1,5 +1,3 @@
-
-import logging
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
@@ -41,17 +39,15 @@ class EventDispatcher:
         subscribers = self.registry.subscribers(event.event_type)
 
         for module in subscribers:
-            logging.info("Dispatching to module: %s", module.name)
-
             try:
                 module.input_schema.model_validate(event.payload)
                 module.config_schema.model_validate({})
 
                 job = await self.executor.start(module.name, {}, event.payload)
 
-                save_log(job.job_id, f"Job created from event: {event.event_type} ({event.event_id})")
+                save_log(job.job_id, f"Event received: {event.event_type} ({event.event_id})")
 
             except ValidationError as exc:
-                logging.warning("Module %s rejected event: %s", module.name, exc)
+                print("Module %s rejected event: %s", module.name, exc)
             except Exception:
-                logging.exception("Failed to dispatch event to %s", module.name)
+                print("Failed to dispatch event to %s", module.name)
