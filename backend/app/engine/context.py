@@ -3,16 +3,19 @@ from collections.abc import Callable
 import asyncio
 
 from app.engine.process import SubprocessManager
+from app.models.event import Event
 
 
 class JobContext:
-    def __init__(self, job_id: str, module_name: str, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None], output_callback: Callable[[dict], None]):
+    def __init__(self, job_id: str, module_name: str, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None], output_callback: Callable[[dict], None], event_callback: Callable[[Event], None]):
         self.job_id = job_id
         self.module_name = module_name
         self._log_callback = log_callback
         self._progress_callback = progress_callback
         self._output_callback = output_callback
         self.process = SubprocessManager()
+        self._event_callback = event_callback
+        
 
     def log(self, message: str, level: str = "INFO") -> None:
         """Record an job log.
@@ -62,3 +65,23 @@ class JobContext:
 
         if task and task.cancelling():
             raise asyncio.CancelledError
+
+
+    def publish_event(self, event_type: str, payload: dict) -> Event:
+        """Publish an event.
+
+        Inputs:
+            event_type: Event type identifier
+            payload: Event data
+
+        Returns:
+            Event: Published event
+        """
+        event = Event(
+            job_id=self.job_id,
+            source_module=self.module_name,
+            event_type=event_type,
+            payload=payload
+        )
+        self._event_callback(event)
+        return event

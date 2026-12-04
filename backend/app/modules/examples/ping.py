@@ -57,6 +57,12 @@ class Ping(Module):
                 raise
 
             results.append(returncode == 0)
+            if returncode == 0:
+                context.publish_event(
+                    "host.reachable",
+                    {"address": inputs.host}
+                )
+
             context.update_output({
                 "host": inputs.host,
                 "results": results.copy(),

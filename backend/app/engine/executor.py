@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
-from app.database import get_job, save_job, save_log
+from app.database import get_job, save_job, save_log, save_event
 from app.engine.context import JobContext
 from app.models.task import Task
 from app.modules.base import Module
@@ -107,11 +107,12 @@ class Executor:
             save_job(job)
 
         context = JobContext(
-            job.job_id,
-            job.module,
-            log_callback,
-            progress_callback,
-            output_callback
+            job_id=job.job_id,
+            module_name=job.module,
+            log_callback=log_callback,
+            progress_callback=progress_callback,
+            output_callback=output_callback,
+            event_callback=save_event
         )
 
         context.log("Job started")
