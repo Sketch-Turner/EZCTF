@@ -165,25 +165,34 @@ def get_job(job_id: str) -> Task | None:
     return row_to_job(row) if row else None
 
 
-def list_jobs(status: str | None = None) -> list[Task]:
-    """List persisted jobs, optionally filtered by status.
+def list_jobs(status: str | None = None, module: str | None = None, limit: int = 100, offset: int = 0) -> list[Task]:
+    """List persisted jobs with optional filters and pagination.
 
     Inputs:
         status: Optional job status filter
+        module: Optional module name filter
+        limit: Maximum number of jobs
+        offset: Number of jobs to skip
 
     Returns:
         list[Task]: Matching jobs, newest first
     """
+    query = "SELECT * FROM jobs WHERE 1 = 1"
+    params = []
+
+    if status is not None:
+        query += " AND status = ?"
+        params.append(status)
+
+    if module is not None:
+        query += " AND module = ?"
+        params.append(module)
+
+    query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
+    params.extend([limit, offset])
+
     with get_connection() as connection:
-        if status:
-            rows = connection.execute(
-                "SELECT * FROM jobs WHERE status = ? ORDER BY created_at DESC",
-                (status,)
-            ).fetchall()
-        else:
-            rows = connection.execute(
-                "SELECT * FROM jobs ORDER BY created_at DESC"
-            ).fetchall()
+        rows = connection.execute(query, params).fetchall()
 
     return [row_to_job(row) for row in rows]
 

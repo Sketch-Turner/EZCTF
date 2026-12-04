@@ -47,8 +47,8 @@ async def execute_module(request: ExecuteRequest):
 
 
 @app.get("/api/jobs")
-async def list_all_jobs(status: str | None = None):
-    return [job.model_dump(mode="json") for job in list_jobs(status)]
+async def api_list_jobs(status: str | None = None, module: str | None = None, limit: int = Query(default=100, ge=1, le=1000), offset: int = Query(default=0, ge=0)):
+    return list_jobs(status=status, module=module, limit=limit, offset=offset)
 
 
 @app.get("/api/jobs/{job_id}")
