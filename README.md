@@ -27,7 +27,7 @@ EZCTF/
 │   │       ├── __init__.py
 │   │       ├── task.py             # Task state and metadata
 │   │       ├── event.py            # Event data
-│   │       ├── resource.py         # Resource data
+│   │       ├── resource.py         # Resource data and ownership
 │   │       └── workflow.py         # Workflow configuration
 │   │
 │   ├── requirements.txt
