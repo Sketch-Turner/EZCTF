@@ -1,6 +1,7 @@
 from app.modules.base import Module
 from app.modules.examples.ping import Ping
 from app.modules.examples.io_test import IOTest
+from app.modules.examples.host_info import HostInfo
 
 
 class ModuleRegistry:
@@ -73,3 +74,4 @@ class ModuleRegistry:
 registry = ModuleRegistry()
 registry.register(Ping())
 registry.register(IOTest())
+registry.register(HostInfo())
