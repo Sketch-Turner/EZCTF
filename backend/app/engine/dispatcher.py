@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from app.database import save_event
+from app.database import save_event, save_log
 from app.models.event import Event
 from app.modules.registry import ModuleRegistry
 
@@ -40,13 +40,6 @@ class EventDispatcher:
         """
         subscribers = self.registry.subscribers(event.event_type)
 
-        logging.info(
-            "Dispatching event %s (%s): %s subscribers",
-            event.event_id,
-            event.event_type,
-            len(subscribers)
-        )
-
         for module in subscribers:
             logging.info("Dispatching to module: %s", module.name)
 
@@ -56,7 +49,7 @@ class EventDispatcher:
 
                 job = await self.executor.start(module.name, {}, event.payload)
 
-                logging.info("Created downstream job: %s", job.job_id)
+                save_log(job.job_id, f"Job created from event: {event.event_type} ({event.event_id})")
 
             except ValidationError as exc:
                 logging.warning("Module %s rejected event: %s", module.name, exc)
