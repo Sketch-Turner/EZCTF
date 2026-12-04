@@ -46,6 +46,7 @@ class ModuleRegistry:
                 "name": module.name,
                 "description": module.description,
                 "version": module.version,
+                "event_subscriptions": module.event_subscriptions,
                 "config_schema": module.config_schema.model_json_schema(),
                 "input_schema": module.input_schema.model_json_schema(),
                 "output_schema": module.output_schema.model_json_schema()

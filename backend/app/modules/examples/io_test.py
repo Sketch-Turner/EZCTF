@@ -39,6 +39,7 @@ class IOTest(Module):
     name = "io_test"
     description = "Test subprocess execution and I/O handling"
     version = "1.0.0"
+    event_subscriptions = ["host.reachable"]
     config_schema = IOTestConfig
     input_schema = IOTestInput
     output_schema = IOTestOutput

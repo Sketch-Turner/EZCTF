@@ -7,6 +7,7 @@ class Module(ABC):
     name: str
     description: str
     version: str
+    event_subscriptions: list[str] = []
     config_schema: type[BaseModel]
     input_schema: type[BaseModel]
     output_schema: type[BaseModel]
