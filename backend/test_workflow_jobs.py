@@ -19,7 +19,7 @@ async def test_workflow_job_association():
     save_workflow(workflow)
 
     job = await executor.start(
-        "ping",
+        "Ping",
         {"count": 1},
         {"host": "127.0.0.11"},
         workflow_id=workflow_id
