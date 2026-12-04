@@ -9,6 +9,7 @@ from collections.abc import Generator
 
 from app.models.task import Task
 from app.models.event import Event
+from app.models.workflow import Workflow
 
 DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "ezctf.db"
 
@@ -86,6 +87,18 @@ def initialize_database() -> None:
                 event_type TEXT NOT NULL,
                 payload TEXT NOT NULL,
                 created_at TEXT NOT NULL
+            )
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS workflows (
+                workflow_id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL,
+                status TEXT NOT NULL,
+                modules TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
             )
         """)
 
@@ -292,7 +305,6 @@ def get_event(event_id: str) -> Event | None:
     return Event.model_validate(data)
 
 
-
 def list_events(workflow_id: str | None = None, job_id: str | None = None, event_type: str | None = None, limit: int = 100, offset: int = 0) -> list[Event]:
     """List persisted events.
 
@@ -335,3 +347,80 @@ def list_events(workflow_id: str | None = None, job_id: str | None = None, event
         events.append(Event.model_validate(data))
 
     return events
+
+
+def save_workflow(workflow: Workflow) -> None:
+    """Insert or update a workflow.
+
+    Inputs:
+        workflow: Workflow to persist
+    """
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO workflows (
+                workflow_id, name, description, status,
+                modules, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(workflow_id) DO UPDATE SET
+                name = excluded.name,
+                description = excluded.description,
+                status = excluded.status,
+                modules = excluded.modules,
+                updated_at = excluded.updated_at
+            """,
+            (
+                workflow.workflow_id,
+                workflow.name,
+                workflow.description,
+                workflow.status,
+                json.dumps([module.model_dump() for module in workflow.modules]),
+                workflow.created_at.isoformat(),
+                workflow.updated_at.isoformat()
+            )
+        )
+
+
+def get_workflow(workflow_id: str) -> Workflow | None:
+    """Retrieve a workflow by ID.
+
+    Inputs:
+        workflow_id: Workflow identifier
+
+    Returns:
+        Workflow | None: Retrieved workflow, if found
+    """
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT * FROM workflows WHERE workflow_id = ?",
+            (workflow_id,)
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    data = dict(row)
+    data["modules"] = json.loads(data["modules"])
+    return Workflow.model_validate(data)
+
+
+def list_workflows() -> list[Workflow]:
+    """List persisted workflows.
+
+    Returns:
+        list[Workflow]: Workflows ordered by creation date
+    """
+    with get_connection() as connection:
+        rows = connection.execute(
+            "SELECT * FROM workflows ORDER BY created_at DESC"
+        ).fetchall()
+
+    workflows = []
+
+    for row in rows:
+        data = dict(row)
+        data["modules"] = json.loads(data["modules"])
+        workflows.append(Workflow.model_validate(data))
+
+    return workflows

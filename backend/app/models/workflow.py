@@ -1,0 +1,21 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class WorkflowModule(BaseModel):
+    module_name: str
+    enabled: bool = True
+    config: dict = Field(default_factory=dict)
+
+
+class Workflow(BaseModel):
+    workflow_id: str = Field(default_factory=lambda: str(uuid4()))
+    name: str
+    description: str = ""
+    status: Literal["stopped", "running"] = "stopped"
+    modules: list[WorkflowModule] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
