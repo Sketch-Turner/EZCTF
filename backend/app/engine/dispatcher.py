@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from app.database import save_event, save_log
+from app.database import save_event, save_log, get_workflow
 from app.models.event import Event
 from app.modules.registry import ModuleRegistry
 
@@ -36,18 +36,39 @@ class EventDispatcher:
         Returns:
             None
         """
-        subscribers = self.registry.subscribers(event.event_type)
+        if event.workflow_id:
+            workflow = get_workflow(event.workflow_id)
 
-        for module in subscribers:
+            if not workflow or workflow.status != "running":
+                return
+
+            subscribers = [
+                (self.registry.get(item.module_name), item.config)
+                for item in workflow.modules
+                if item.enabled
+                and event.event_type in self.registry.get(item.module_name).event_subscriptions
+            ]
+        else:
+            subscribers = [
+                (module, {})
+                for module in self.registry.subscribers(event.event_type)
+            ]
+
+        for module, config in subscribers:
             try:
                 module.input_schema.model_validate(event.payload)
-                module.config_schema.model_validate({})
+                module.config_schema.model_validate(config)
 
-                job = await self.executor.start(module.name, {}, event.payload, workflow_id=event.workflow_id)
+                job = await self.executor.start(
+                    module.name,
+                    config,
+                    event.payload,
+                    workflow_id=event.workflow_id
+                )
 
                 save_log(job.job_id, f"Event received: {event.event_type} ({event.event_id})")
 
             except ValidationError as exc:
-                print("Module %s rejected event: %s", module.name, exc)
-            except Exception:
-                print("Failed to dispatch event to %s", module.name)
+                print(f"Module {module.name} rejected event: {exc}")
+            except Exception as exc:
+                print(f"Failed to dispatch event to {module.name}: {exc}")

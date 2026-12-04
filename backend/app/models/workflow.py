@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 class WorkflowModule(BaseModel):
     module_name: str
     enabled: bool = True
+    start: bool = False
     config: dict = Field(default_factory=dict)
 
 

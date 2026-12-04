@@ -34,6 +34,10 @@ class WorkflowRequest(BaseModel):
     modules: list[WorkflowModule] = Field(default_factory=list)
 
 
+class WorkflowStartRequest(BaseModel):
+    inputs: dict[str, dict] = Field(default_factory=dict)
+
+
 def validate_workflow_modules(modules: list[WorkflowModule]) -> None:
     """Validate workflow module names and configurations.
 
@@ -170,3 +174,73 @@ async def update_workflow(workflow_id: str, request: WorkflowRequest):
         raise HTTPException(status_code=404, detail=f"Module not found: {exc}")
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors(include_context=False))
+
+
+@app.post("/api/workflows/{workflow_id}/start")
+async def start_workflow(workflow_id: str, request: WorkflowStartRequest):
+    workflow = get_workflow(workflow_id)
+
+    if not workflow:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    if workflow.status == "running":
+        raise HTTPException(status_code=409, detail="Workflow is already running")
+
+    entry_modules = {
+        item.module_name: item
+        for item in workflow.modules
+        if item.enabled and item.start
+    }
+
+    if not entry_modules:
+        raise HTTPException(status_code=400, detail="Workflow has no enabled entry-point modules")
+
+    if unknown := request.inputs.keys() - entry_modules.keys():
+        raise HTTPException(status_code=422, detail=f"Inputs supplied for non-entry modules: {sorted(unknown)}")
+
+    jobs = []
+
+    # Validate all inputs before starting any jobs.
+    for module_name, item in entry_modules.items():
+        module = registry.get(module_name)
+
+        try:
+            module.config_schema.model_validate(item.config)
+            module.input_schema.model_validate(request.inputs.get(module_name, {}))
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors()) from exc
+
+    workflow.status = "running"
+    workflow.updated_at = datetime.now(timezone.utc)
+    save_workflow(workflow)
+
+    try:
+        for module_name, item in entry_modules.items():
+            job = await executor.start(
+                module_name,
+                item.config,
+                request.inputs.get(module_name, {}),
+                workflow_id=workflow_id
+            )
+            jobs.append(job)
+    except Exception:
+        workflow.status = "stopped"
+        workflow.updated_at = datetime.now(timezone.utc)
+        save_workflow(workflow)
+        raise
+
+    return {"workflow": workflow, "jobs": jobs}
+
+
+@app.post("/api/workflows/{workflow_id}/stop")
+async def stop_workflow(workflow_id: str):
+    workflow = get_workflow(workflow_id)
+
+    if not workflow:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+
+    workflow.status = "stopped"
+    workflow.updated_at = datetime.now(timezone.utc)
+    save_workflow(workflow)
+
+    return workflow
