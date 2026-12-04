@@ -4,10 +4,11 @@ import sqlite3
 from pathlib import Path
 from datetime import datetime, timezone
 
-from app.models.task import Task
-
 from contextlib import contextmanager
 from collections.abc import Generator
+
+from app.models.task import Task
+from app.models.event import Event
 
 DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "ezctf.db"
 
@@ -75,6 +76,18 @@ def initialize_database() -> None:
         """, (
             datetime.now(timezone.utc),
         ))
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS events (
+                event_id TEXT PRIMARY KEY,
+                workflow_id TEXT,
+                job_id TEXT NOT NULL,
+                source_module TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
 
 
 def save_job(task: Task) -> None:
@@ -216,3 +229,91 @@ def get_logs(job_id: str) -> list[dict]:
         ).fetchall()
 
     return [dict(row) for row in rows]
+
+
+def save_event(event: Event) -> None:
+    """Save an event.
+
+    Inputs:
+        event: Event to persist
+
+    Returns:
+        None
+    """
+    with get_connection() as connection:
+        connection.execute(
+            """
+            INSERT INTO events (
+                event_id, workflow_id, job_id, source_module,
+                event_type, payload, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                event.event_id,
+                event.workflow_id,
+                event.job_id,
+                event.source_module,
+                event.event_type,
+                json.dumps(event.payload),
+                event.created_at.isoformat()
+            )
+        )
+
+
+def get_event(event_id: str) -> Event | None:
+    """Retrieve an event.
+
+    Inputs:
+        event_id: Event identifier
+
+    Returns:
+        Event | None: Retrieved event or None
+    """
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT * FROM events WHERE event_id = ?",
+            (event_id,)
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    data = dict(row)
+    data["payload"] = json.loads(data["payload"])
+    return Event.model_validate(data)
+
+
+def list_events(workflow_id: str | None = None, job_id: str | None = None) -> list[Event]:
+    """List persisted events.
+
+    Inputs:
+        workflow_id: Optional workflow identifier
+        job_id: Optional job identifier
+
+    Returns:
+        list[Event]: Matching events
+    """
+    query = "SELECT * FROM events WHERE 1 = 1"
+    params = []
+
+    if workflow_id is not None:
+        query += " AND workflow_id = ?"
+        params.append(workflow_id)
+
+    if job_id is not None:
+        query += " AND job_id = ?"
+        params.append(job_id)
+
+    query += " ORDER BY created_at ASC"
+
+    with get_connection() as connection:
+        rows = connection.execute(query, params).fetchall()
+
+    events = []
+
+    for row in rows:
+        data = dict(row)
+        data["payload"] = json.loads(data["payload"])
+        events.append(Event.model_validate(data))
+
+    return events
