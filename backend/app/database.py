@@ -10,6 +10,7 @@ from collections.abc import Generator
 from app.models.task import Task
 from app.models.event import Event
 from app.models.workflow import Workflow
+from app.models.resource import WorkflowResource
 
 DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "ezctf.db"
 
@@ -100,6 +101,16 @@ def initialize_database() -> None:
                 modules TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
+            )
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS workflow_resources (
+                workflow_id TEXT NOT NULL,
+                module_name TEXT NOT NULL,
+                resource_key TEXT NOT NULL,
+                first_seen_at TEXT NOT NULL,
+                PRIMARY KEY (workflow_id, module_name, resource_key)
             )
         """)
 
@@ -427,3 +438,30 @@ def list_workflows() -> list[Workflow]:
         workflows.append(Workflow.model_validate(data))
 
     return workflows
+
+
+def claim_resource(resource: WorkflowResource) -> bool:
+    """Register a resource if it has not been processed by this module.
+
+    Inputs:
+        resource: Workflow resource to register.
+
+    Outputs:
+        True if newly registered, otherwise False.
+    """
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            INSERT OR IGNORE INTO workflow_resources (
+                workflow_id, module_name, resource_key, first_seen_at
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (
+                resource.workflow_id,
+                resource.module_name,
+                resource.resource_key,
+                resource.first_seen_at.isoformat()
+            )
+        )
+
+        return cursor.rowcount == 1
