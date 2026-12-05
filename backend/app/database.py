@@ -216,12 +216,13 @@ def get_job(job_id: str) -> Task | None:
     return row_to_job(row) if row else None
 
 
-def list_jobs(status: str | None = None, module: str | None = None, limit: int = 100, offset: int = 0) -> list[Task]:
-    """List persisted jobs with optional filters and pagination.
+def list_jobs(module: str | None = None, status: str | None = None, workflow_id: str | None = None, limit: int = 100, offset: int = 0) -> list[Task]:
+    """List jobs, optionally filtered by module, status, and workflow.
 
     Inputs:
-        status: Optional job status filter
         module: Optional module name filter
+        status: Optional job status filter
+        workflow_id: Optional workflow ID filter
         limit: Maximum number of jobs; -1 returns all jobs
         offset: Number of jobs to skip
 
@@ -232,13 +233,17 @@ def list_jobs(status: str | None = None, module: str | None = None, limit: int =
     conditions = []
     params = []
 
+    if module:
+        conditions.append("module = ?")
+        params.append(module)
+
     if status:
         conditions.append("status = ?")
         params.append(status)
 
-    if module:
-        conditions.append("module = ?")
-        params.append(module)
+    if workflow_id:
+        conditions.append("workflow_id = ?")
+        params.append(workflow_id)
 
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
