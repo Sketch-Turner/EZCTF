@@ -2,7 +2,7 @@ import asyncio
 
 from app.database import get_job, list_jobs, get_event, list_events, count_jobs
 from app.engine.executor import Executor
-from app.models.workflow import Workflow
+from app.models.workflow import Workflow, WorkflowModule
 from app.modules.registry import registry
 
 
@@ -13,7 +13,11 @@ async def test_workflow_job_association():
     workflow = Workflow(
         workflow_id=workflow_id,
         status="running",
-        name="Workflow Job Test"
+        name="Workflow Job Test",
+        modules=[
+            WorkflowModule(module_name="ping", start=True),
+            WorkflowModule(module_name="host_info")
+        ]
     )
 
     from app.database import save_workflow
