@@ -128,7 +128,7 @@ def save_job(task: Task) -> None:
     with get_connection() as connection:
         connection.execute("""
             INSERT INTO jobs (
-                job_id, module, workflow_id, status, output, error,
+                job_id, module, workflow_id, status, output, error, event_depth,
                 progress_current, progress_total,
                 created_at, started_at, completed_at
             )
