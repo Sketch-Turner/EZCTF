@@ -103,7 +103,7 @@ def initialize_database() -> None:
                 modules TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
-                max_jobs INTEGER NOT NULL DEFAULT 500
+                max_jobs INTEGER NOT NULL DEFAULT 500,
                 max_event_depth INTEGER NOT NULL DEFAULT 10
             )
         """)
