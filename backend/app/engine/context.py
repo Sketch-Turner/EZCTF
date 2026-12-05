@@ -4,6 +4,7 @@ import asyncio
 
 from app.engine.process import SubprocessManager
 from app.models.event import Event
+from app.engine.resource_manager import normalize_resource
 
 
 class JobContext:
@@ -68,22 +69,39 @@ class JobContext:
             raise asyncio.CancelledError
 
 
-    async def publish_event(self, event_type: str, payload: dict) -> Event:
-        """Publish an event.
+    async def publish_event(
+        self,
+        event_type: str,
+        payload: dict,
+        resource_type: str | None = None,
+        resource_key: str | None = None
+    ) -> Event:
+        """Publish an event, optionally associated with a normalized resource.
 
         Inputs:
-            event_type: Event type identifier
-            payload: Event data
+            event_type: Event type.
+            payload: Event data.
+            resource_type: Type of associated resource.
+            resource_key: Resource identifier.
 
-        Returns:
-            Event: Published event
+        Outputs:
+            Published event.
         """
+        if (resource_type is None) != (resource_key is None):
+            raise ValueError("resource_type and resource_key must be provided together")
+
+        if resource_type is not None:
+            resource_key = normalize_resource(resource_type, resource_key)
+
         event = Event(
             workflow_id=self.workflow_id,
             job_id=self.job_id,
             source_module=self.module_name,
             event_type=event_type,
-            payload=payload
+            payload=payload,
+            resource_type=resource_type,
+            resource_key=resource_key
         )
+
         await self._event_callback(event)
         return event

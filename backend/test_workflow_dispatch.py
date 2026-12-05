@@ -140,6 +140,8 @@ async def test_duplicate_event():
                 job_id="test-source",
                 source_module="Ping",
                 event_type="host.reachable",
+                resource_type="ip",
+                resource_key="127.0.0.1",
                 payload={"address": "127.0.0.1"}
             )
 

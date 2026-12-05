@@ -1,4 +1,5 @@
 import asyncio
+import ipaddress
 from pydantic import BaseModel, Field
 
 from app.modules.base import Module
@@ -58,7 +59,18 @@ class Ping(Module):
 
             results.append(returncode == 0)
             if returncode == 0:
-                await context.publish_event("host.reachable", {"address": inputs.host})
+                try:
+                    ipaddress.ip_address(inputs.host)
+                    resource_type = "ip"
+                except ValueError:
+                    resource_type = "hostname"
+
+                await context.publish_event(
+                    "host.reachable",
+                    {"address": inputs.host},
+                    resource_type=resource_type,
+                    resource_key=inputs.host
+                )
 
             context.update_output({
                 "host": inputs.host,

@@ -13,3 +13,5 @@ class Event(BaseModel):
     event_type: str
     payload: dict
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    resource_type: str | None = None
+    resource_key: str | None = None

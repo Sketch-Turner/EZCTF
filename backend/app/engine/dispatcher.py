@@ -60,17 +60,12 @@ class EventDispatcher:
                 module.input_schema.model_validate(event.payload)
                 module.config_schema.model_validate(config)
 
-                if event.workflow_id:
-                    resource_key = event.payload.get("resource_key")
-
-                    if resource_key is None:
-                        resource_key = str(sorted(event.payload.items()))
-
+                if event.workflow_id and event.resource_type and event.resource_key:
                     claimed = claim_resource(
                         WorkflowResource(
                             workflow_id=event.workflow_id,
                             module_name=module.name,
-                            resource_key=resource_key
+                            resource_key=f"{event.resource_type}:{event.resource_key}"
                         )
                     )
 
