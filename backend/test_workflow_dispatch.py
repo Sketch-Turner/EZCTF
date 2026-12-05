@@ -131,22 +131,27 @@ async def test_duplicate_event():
     save_workflow(workflow)
 
     executor = Executor(registry)
+    await executor.scheduler.start(executor._dispatch)
 
-    event = Event(
-        workflow_id=workflow.workflow_id,
-        job_id="test-source",
-        source_module="Ping",
-        event_type="host.reachable",
-        payload={"address": "127.0.0.1"}
-    )
+    try:
+        for _ in range(2):
+            event = Event(
+                workflow_id=workflow.workflow_id,
+                job_id="test-source",
+                source_module="Ping",
+                event_type="host.reachable",
+                payload={"address": "127.0.0.1"}
+            )
 
-    await executor.dispatcher.publish(event)
-    await executor.dispatcher.publish(event)
+            await executor.dispatcher.publish(event)
 
-    jobs = list_jobs(workflow_id=workflow.workflow_id)
+        jobs = list_jobs(workflow_id=workflow.workflow_id)
 
-    assert len(jobs) == 1
-    assert jobs[0].module == "host_info"
+        assert len(jobs) == 1
+        assert jobs[0].module == "host_info"
+
+    finally:
+        await executor.scheduler.stop()
 
 
 async def main():
