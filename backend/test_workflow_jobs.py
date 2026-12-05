@@ -41,8 +41,6 @@ async def test_workflow_job_association():
 
     try:
         await executor.scheduler.queue.join()
-        print("Job:", get_job(job.job_id))
-        print("Events:", list_events(job_id=job.job_id))
     finally:
         await executor.scheduler.stop()
 
