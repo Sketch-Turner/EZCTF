@@ -95,3 +95,4 @@ class ModuleRegistry:
 
 
 registry = ModuleRegistry()
+registry.discover()
