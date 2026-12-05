@@ -8,10 +8,11 @@ from app.engine.resource_manager import normalize_resource
 
 
 class JobContext:
-    def __init__(self, job_id: str, module_name: str, workflow_id: str | None, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None], output_callback: Callable[[dict], None], event_callback: Callable[[Event], Awaitable[None]]):
+    def __init__(self, job_id: str, module_name: str, workflow_id: str | None, event_depth: int, log_callback: Callable[[str, str], None], progress_callback: Callable[[int, int | None], None], output_callback: Callable[[dict], None], event_callback: Callable[[Event], Awaitable[None]]):
         self.job_id = job_id
         self.module_name = module_name
         self.workflow_id = workflow_id
+        self.event_depth = event_depth
         self._log_callback = log_callback
         self._progress_callback = progress_callback
         self._output_callback = output_callback
@@ -100,7 +101,8 @@ class JobContext:
             event_type=event_type,
             payload=payload,
             resource_type=resource_type,
-            resource_key=resource_key
+            resource_key=resource_key,
+            event_depth=self.event_depth
         )
 
         await self._event_callback(event)

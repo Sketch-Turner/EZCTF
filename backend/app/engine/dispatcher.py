@@ -43,6 +43,11 @@ class EventDispatcher:
             if not workflow or workflow.status != "running":
                 return
 
+            next_depth = event.event_depth + 1
+
+            if next_depth > workflow.max_event_depth:
+                return
+
             subscribers = [
                 (self.registry.get(item.module_name), item.config)
                 for item in workflow.modules
@@ -76,7 +81,8 @@ class EventDispatcher:
                     module.name,
                     config,
                     event.payload,
-                    workflow_id=event.workflow_id
+                    workflow_id=event.workflow_id,
+                    event_depth=next_depth
                 )
 
                 save_log(job.job_id, f"Event received: {event.event_type} ({event.event_id})")

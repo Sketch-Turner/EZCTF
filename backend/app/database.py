@@ -51,6 +51,7 @@ def initialize_database() -> None:
                 status TEXT NOT NULL,
                 output TEXT,
                 error TEXT,
+                event_depth INTEGER NOT NULL DEFAULT 0,
                 progress_current INTEGER NOT NULL DEFAULT 0,
                 progress_total INTEGER,
                 created_at TEXT NOT NULL,
@@ -87,6 +88,7 @@ def initialize_database() -> None:
                 job_id TEXT NOT NULL,
                 source_module TEXT NOT NULL,
                 event_type TEXT NOT NULL,
+                event_depth INTEGER NOT NULL DEFAULT 0,
                 payload TEXT NOT NULL,
                 created_at TEXT NOT NULL
             )
@@ -102,6 +104,7 @@ def initialize_database() -> None:
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
                 max_jobs INTEGER NOT NULL DEFAULT 500
+                max_event_depth INTEGER NOT NULL DEFAULT 10
             )
         """)
 
@@ -129,12 +132,13 @@ def save_job(task: Task) -> None:
                 progress_current, progress_total,
                 created_at, started_at, completed_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(job_id) DO UPDATE SET
                 workflow_id = excluded.workflow_id,
                 status = excluded.status,
                 output = excluded.output,
                 error = excluded.error,
+                event_depth = excluded.event_depth,
                 progress_current = excluded.progress_current,
                 progress_total = excluded.progress_total,
                 started_at = excluded.started_at,
@@ -146,6 +150,7 @@ def save_job(task: Task) -> None:
             task.status,
             json.dumps(task.output) if task.output is not None else None,
             task.error,
+            task.event_depth,
             task.progress_current,
             task.progress_total,
             task.created_at.isoformat(),
@@ -282,7 +287,7 @@ def save_event(event: Event) -> None:
             """
             INSERT INTO events (
                 event_id, workflow_id, job_id, source_module,
-                event_type, payload, created_at
+                event_type, event_depth, payload, created_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
@@ -291,6 +296,7 @@ def save_event(event: Event) -> None:
                 event.job_id,
                 event.source_module,
                 event.event_type,
+                event.event_depth,
                 json.dumps(event.payload),
                 event.created_at.isoformat()
             )
@@ -377,14 +383,15 @@ def save_workflow(workflow: Workflow) -> None:
                 workflow_id, name, description, status,
                 modules, created_at, updated_at, max_jobs
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(workflow_id) DO UPDATE SET
                 name = excluded.name,
                 description = excluded.description,
                 status = excluded.status,
                 modules = excluded.modules,
                 updated_at = excluded.updated_at,
-                max_jobs = excluded.max_jobs
+                max_jobs = excluded.max_jobs,
+                max_event_depth = excluded.max_event_depth
             """,
             (
                 workflow.workflow_id,
@@ -394,7 +401,8 @@ def save_workflow(workflow: Workflow) -> None:
                 json.dumps([module.model_dump() for module in workflow.modules]),
                 workflow.created_at.isoformat(),
                 workflow.updated_at.isoformat(),
-                workflow.max_jobs
+                workflow.max_jobs,
+                workflow.max_event_depth
             )
         )
 

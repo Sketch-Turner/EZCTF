@@ -21,3 +21,4 @@ class Workflow(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     max_jobs: int = Field(default=500, ge=1)
+    max_event_depth: int = Field(default=10, ge=0)

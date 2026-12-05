@@ -24,7 +24,7 @@ class Executor:
         self.dispatcher = EventDispatcher(registry, self)
         self._workflow_locks = {}
 
-    async def start(self, module_name: str, config: dict, inputs: dict, workflow_id: str | None = None) -> Task:
+    async def start(self, module_name: str, config: dict, inputs: dict, workflow_id: str | None = None, event_depth: int = 0) -> Task:
         """Validate and queue a module job.
 
         Inputs:
@@ -32,6 +32,7 @@ class Executor:
             config: Module configuration
             inputs: Module input data
             workflow_id: Optional workflow identifier
+            event_depth: Event tree depth
 
         Returns:
             Task: Newly created job
@@ -52,12 +53,12 @@ class Executor:
                 if count_jobs(workflow_id) >= workflow.max_jobs:
                     raise ValueError(f"Workflow job limit reached: {workflow.max_jobs}")
 
-                return await self._create_job(module_name, module, validated_config, validated_inputs, workflow_id)
+                return await self._create_job(module_name, module, validated_config, validated_inputs, workflow_id, event_depth)
 
-        return await self._create_job(module_name, module, validated_config, validated_inputs)
+        return await self._create_job(module_name, module, validated_config, validated_inputs, event_depth)
 
 
-    async def _create_job(self, module_name: str, module: Module, config: BaseModel, inputs: BaseModel, workflow_id: str | None = None) -> Task:
+    async def _create_job(self, module_name: str, module: Module, config: BaseModel, inputs: BaseModel, workflow_id: str | None = None, event_depth: int = 0) -> Task:
         """Create, persist, and queue a job.
 
         Inputs:
@@ -66,6 +67,7 @@ class Executor:
             config: Validated module configuration
             inputs: Validated module inputs
             workflow_id: Optional workflow identifier
+            event_depth: Event tree depth
 
         Returns:
             Task: Newly created job
@@ -75,7 +77,8 @@ class Executor:
             module=module_name,
             workflow_id=workflow_id,
             status="queued",
-            created_at=datetime.now(timezone.utc)
+            created_at=datetime.now(timezone.utc),
+            event_depth=event_depth
         )
 
         self.jobs[job.job_id] = job
@@ -149,7 +152,8 @@ class Executor:
             log_callback=log_callback,
             progress_callback=progress_callback,
             output_callback=output_callback,
-            event_callback=self.dispatcher.publish
+            event_callback=self.dispatcher.publish,
+            event_depth=job.event_depth
         )
 
         context.log("Job started")
