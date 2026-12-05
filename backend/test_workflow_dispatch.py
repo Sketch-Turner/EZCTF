@@ -135,7 +135,7 @@ async def test_duplicate_event():
     event = Event(
         workflow_id=workflow.workflow_id,
         job_id="test-source",
-        source_module="ping",
+        source_module="Ping",
         event_type="host.reachable",
         payload={"address": "127.0.0.1"}
     )
