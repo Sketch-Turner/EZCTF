@@ -37,13 +37,13 @@ class EventDispatcher:
         Returns:
             None
         """
+        next_depth = event.event_depth + 1
+
         if event.workflow_id:
             workflow = get_workflow(event.workflow_id)
 
             if not workflow or workflow.status != "running":
                 return
-
-            next_depth = event.event_depth + 1
 
             if next_depth > workflow.max_event_depth:
                 return
