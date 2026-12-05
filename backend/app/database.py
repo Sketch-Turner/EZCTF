@@ -381,7 +381,8 @@ def save_workflow(workflow: Workflow) -> None:
             """
             INSERT INTO workflows (
                 workflow_id, name, description, status,
-                modules, created_at, updated_at, max_jobs
+                modules, created_at, updated_at, max_jobs,
+                max_event_depth
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(workflow_id) DO UPDATE SET
