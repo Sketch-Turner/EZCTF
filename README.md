@@ -3,21 +3,22 @@ EZCTF/
 ├── backend/
 │   ├── app/
 │   │   ├── __init__.py
-│   │   ├── main.py                 # FastAPI application and API routes
-│   │   ├── database.py             # SQLite connection and initialization
+│   │   ├── main.py                  # FastAPI application and API routes
+│   │   ├── database.py              # SQLite connection and initialization
 │   │   │
 │   │   ├── engine/
 │   │   │   ├── __init__.py
-│   │   │   ├── context.py          # Job context passed to modules
-│   │   │   ├── scheduler.py        # Task scheduling and concurrency
-|   |   |   ├── process.py          # Subprocess management
-│   │   │   ├── executor.py         # Module execution
-│   │   │   └── dispatcher.py       # Event creation and dispatch
+│   │   │   ├── context.py           # Job context passed to modules
+│   │   │   ├── scheduler.py         # Task scheduling and concurrency
+|   |   |   ├── process.py           # Subprocess management
+│   │   │   ├── executor.py          # Module execution
+│   │   │   ├── resource_manager.py  # Resource management
+│   │   │   └── dispatcher.py        # Event creation and dispatch
 │   │   │
 │   │   ├── modules/
 │   │   │   ├── __init__.py
-│   │   │   ├── base.py             # Module interface and job context
-│   │   │   ├── registry.py         # Available module registration
+│   │   │   ├── base.py              # Module interface and job context
+│   │   │   ├── registry.py          # Available module registration
 │   │   │   └── examples/
 │   │   │       ├── __init__.py
 │   │   │       ├── io_test.py
@@ -25,10 +26,10 @@ EZCTF/
 │   │   │
 │   │   └── models/
 │   │       ├── __init__.py
-│   │       ├── task.py             # Task state and metadata
-│   │       ├── event.py            # Event data
-│   │       ├── resource.py         # Resource data and ownership
-│   │       └── workflow.py         # Workflow configuration
+│   │       ├── task.py              # Task state and metadata
+│   │       ├── event.py             # Event data
+│   │       ├── resource.py          # Resource data and ownership
+│   │       └── workflow.py          # Workflow configuration
 │   │
 │   ├── requirements.txt
 │   └── pyproject.toml
@@ -40,7 +41,7 @@ EZCTF/
 │   │   │   ├── Workflows.tsx
 │   │   │   └── Execution.tsx
 │   │   ├── api/
-│   │   │   └── client.ts           # Backend API communication
+│   │   │   └── client.ts            # Backend API communication
 │   │   ├── App.tsx
 │   │   └── main.tsx
 │   ├── index.html
@@ -48,7 +49,7 @@ EZCTF/
 │   └── vite.config.ts
 │
 ├── data/
-│   └── .gitkeep                    # SQLite database and job artifacts
+│   └── .gitkeep                     # SQLite database and job artifacts
 │
 ├── .gitignore
 └── README.md
