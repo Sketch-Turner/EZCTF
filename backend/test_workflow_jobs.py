@@ -1,6 +1,6 @@
 import asyncio
 
-from app.database import get_job, list_jobs, get_event, list_events
+from app.database import get_job, list_jobs, get_event, list_events, count_jobs
 from app.engine.executor import Executor
 from app.models.workflow import Workflow
 from app.modules.registry import registry
@@ -55,6 +55,8 @@ async def test_workflow_job_association():
 
     assert subscriber_jobs
     assert all(item.workflow_id == workflow_id for item in subscriber_jobs)
+
+    assert count_jobs(workflow.workflow_id) == 2
 
     print("Workflow job association test passed")
 

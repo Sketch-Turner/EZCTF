@@ -20,3 +20,4 @@ class Workflow(BaseModel):
     modules: list[WorkflowModule] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    max_jobs: int = Field(default=500, ge=1)

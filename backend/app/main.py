@@ -32,6 +32,7 @@ class WorkflowRequest(BaseModel):
     name: str
     description: str = ""
     modules: list[WorkflowModule] = Field(default_factory=list)
+    max_jobs: int = Field(default=500, ge=1)
 
 
 class WorkflowStartRequest(BaseModel):
@@ -166,6 +167,7 @@ async def update_workflow(workflow_id: str, request: WorkflowRequest):
         workflow.name = request.name
         workflow.description = request.description
         workflow.modules = request.modules
+        workflow.max_jobs = request.max_jobs
         workflow.updated_at = datetime.now(timezone.utc)
 
         save_workflow(workflow)

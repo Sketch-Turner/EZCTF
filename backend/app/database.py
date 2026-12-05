@@ -465,3 +465,21 @@ def claim_resource(resource: WorkflowResource) -> bool:
         )
 
         return cursor.rowcount == 1
+
+
+def count_jobs(workflow_id: str) -> int:
+    """Count all jobs associated with a workflow.
+
+    Inputs:
+        workflow_id: Workflow ID.
+
+    Outputs:
+        Number of persisted jobs.
+    """
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT COUNT(*) FROM jobs WHERE workflow_id = ?",
+            (workflow_id,)
+        ).fetchone()
+
+        return row[0]
