@@ -952,27 +952,91 @@ Do not hardcode external targets or credentials into module implementations.
 
 ---
 
-# 11. Registration and Discovery
+# 11. Module Discovery and Registration
 
-A module must be registered with the module registry before it can be selected by the execution engine.
+EZCTF automatically discovers and registers modules through the global `ModuleRegistry`.
 
-The registry is responsible for making module implementations available to the application.
+Developers do not need to manually register individual modules or modify the registry whenever a new module is added.
 
-The exact registration mechanism should follow the existing project convention.
+## 11.1 Discovery process
+
+When the global registry is initialized, it recursively searches the `app.modules` package for Python modules.
+
+For each discovered Python module, the registry:
+
+1. Imports the Python module.
+2. Inspects classes defined within it.
+3. Identifies concrete subclasses of `Module`.
+4. Instantiates each discovered module class.
+5. Validates its metadata and schemas.
+6. Registers the instance using the existing registry.
+
+The base `Module` class, abstract subclasses, and imported subclasses are not registered.
+
+The registry remains responsible for storing module instances and providing access through its existing methods.
+
+## 11.2 Adding a new module
 
 When adding a module:
 
-1. Create its implementation in the appropriate module package.
-2. Define the required metadata.
-3. Define its three schemas.
-4. Implement `execute()`.
-5. Register the module with the existing registry.
-6. Verify that the registry returns it under the expected name.
-7. Verify that its subscriptions are discoverable.
+1. Create its implementation inside `app.modules` or one of its subpackages.
+2. Define the required metadata: `name`, `description`, and `version`.
+3. Define its `config_schema`, `input_schema`, and `output_schema`.
+4. Implement its asynchronous `execute()` method.
+5. Define any required event subscriptions.
+6. Ensure the module can be imported without errors.
+7. Verify that automatic discovery registers it under the expected name.
 
-Do not create a second registry or bypass the existing one.
+No manual registration call is required.
+
+## 11.3 Module validation
+
+The registry validates modules when registering them.
+
+Every module must have:
+
+- A nonempty string `name`.
+- A nonempty string `description`.
+- A nonempty string `version`.
+- A Pydantic model for `config_schema`.
+- A Pydantic model for `input_schema`.
+- A Pydantic model for `output_schema`.
+- An `event_subscriptions` list containing strings.
 
 Module names must be unique within the registry.
+
+Registering two modules with the same name raises a `ValueError`.
+
+Invalid implementations also raise a `ValueError`.
+
+## 11.4 Discovery failures
+
+Module discovery does not silently ignore broken modules.
+
+If a module cannot be imported, instantiated, validated, or registered, the error propagates.
+
+This is intentional. A broken module should be corrected rather than silently excluded from the application.
+
+Developers should therefore ensure that all Python files under the discovered package can be imported successfully.
+
+## 11.5 Import-time behavior
+
+Discovery imports Python modules during registry initialization.
+
+Python code at module scope executes during import. Consequently, module files must not perform operational work during import.
+
+Avoid:
+
+- Starting subprocesses.
+- Initiating network requests.
+- Starting background tasks.
+- Modifying the database.
+- Performing scans or enumeration.
+- Creating external resources.
+
+Module imports should primarily define classes, schemas, constants, and helper functions.
+
+Actual operations belong inside `execute()` or methods called by it.
 
 ---
 
@@ -985,9 +1049,11 @@ For example:
 ```text
 app/
 └── modules/
+    ├── __init__.py
     ├── base.py
     ├── registry.py
     └── examples/
+        ├── __init__.py
         ├── ping.py
         ├── io_test.py
         └── host_info.py
@@ -1007,7 +1073,17 @@ app/
         └── resolver.py
 ```
 
-The exact package layout should follow the project's existing module discovery and registration conventions.
+The `dns_enumeration` directory is a Python package because it contains `__init__.py`.
+
+The discovery mechanism recursively searches packages beneath `app.modules`, so nested module packages are supported.
+
+A module can import its own helper files normally:
+
+```python
+from app.modules.dns_enumeration.resolver import resolve_records
+```
+
+Helper files do not need to define a `Module` subclass. They are imported as dependencies but are not registered independently.
 
 Do not introduce unnecessary layers for small modules.
 
@@ -1077,7 +1153,7 @@ This template demonstrates:
 - Cancellation checks.
 - Structured output.
 
-The module must still be registered using the project's existing registry mechanism.
+The module must be placed inside the discovered `app.modules` package hierarchy. It will be instantiated and registered automatically.
 
 ---
 
@@ -1146,7 +1222,24 @@ Where applicable, verify that:
 - Resource deduplication behaves correctly.
 - Event depth limits are respected.
 
-## 14.6 Test isolation
+## 14.6 Discovery tests
+
+The discovery mechanism has its own test requirements.
+
+Verify that:
+
+- Concrete `Module` subclasses are discovered.
+- Discovered classes are instantiated and registered.
+- Abstract classes are ignored.
+- Imported subclasses are not registered as duplicates.
+- Duplicate module names raise an error.
+- Invalid module implementations raise an error.
+- Import failures propagate.
+- The global registry contains the expected application modules.
+
+The discovery tests should use isolated `ModuleRegistry` instances when testing individual discovery scenarios. This prevents test modules from contaminating the application's global registry.
+
+## 14.7 Test isolation
 
 Tests should not depend on external infrastructure unless the test specifically verifies integration with that infrastructure.
 
@@ -1164,14 +1257,24 @@ Before submitting a module, verify the following.
 
 - [ ] Inherits from `Module`.
 - [ ] Defines a unique `name`.
-- [ ] Defines a `description`.
-- [ ] Defines a `version`.
+- [ ] Defines a nonempty `description`.
+- [ ] Defines a nonempty `version`.
 - [ ] Defines `config_schema`.
 - [ ] Defines `input_schema`.
 - [ ] Defines `output_schema`.
 - [ ] Implements asynchronous `execute()`.
 - [ ] Uses concrete Pydantic types in the execution signature.
 - [ ] Returns an instance of the declared output schema.
+
+## Discovery and registration
+
+- [ ] Is located inside the discovered `app.modules` package hierarchy.
+- [ ] Can be imported without errors.
+- [ ] Does not perform operational work at import time.
+- [ ] Is a concrete subclass of `Module`.
+- [ ] Has a unique registered module name.
+- [ ] Is automatically discovered by the global registry.
+- [ ] Can be retrieved using its exact registered name.
 
 ## Execution
 
@@ -1197,7 +1300,6 @@ Before submitting a module, verify the following.
 
 ## Integration
 
-- [ ] Is registered with the existing module registry.
 - [ ] Can be selected by its exact registered name.
 - [ ] Can execute as a standalone job when applicable.
 - [ ] Can participate in workflows when applicable.
@@ -1211,6 +1313,7 @@ Before submitting a module, verify the following.
 - [ ] Cancellation behavior is tested where applicable.
 - [ ] Event publishing and subscription tests pass where applicable.
 - [ ] Workflow integration tests pass where applicable.
+- [ ] Module discovery tests pass.
 
 ---
 
@@ -1227,6 +1330,8 @@ These rules summarize the most important architectural constraints.
 7. **Design event payloads as input contracts.** Subscribers must be able to validate and consume the data publishers provide.
 8. **Let the engine handle workflow behavior.** Do not implement a parallel scheduler, event dispatcher, or resource deduplication mechanism.
 9. **Return structured output.** Other modules and the frontend should not have to parse arbitrary display text.
-10. **Test independently and in integration.** A module that works in isolation may still have incorrect registration, event, or workflow behavior.
+10. **Rely on automatic discovery.** New modules must be placed within the discovered package hierarchy; manual registration is unnecessary.
+11. **Keep imports free of operational side effects.** Discovery imports modules during registry initialization, so actual work must happen during job execution.
+12. **Test independently and in integration.** A module that works in isolation may still have incorrect discovery, event, or workflow behavior.
 
-A well-designed EZCTF module should be independently executable, reusable in multiple workflows, predictable in its inputs and outputs, and capable of communicating discoveries through the event system without knowing which modules consume them.
+A well-designed EZCTF module should be independently executable, automatically discoverable, reusable in multiple workflows, predictable in its inputs and outputs, and capable of communicating discoveries through the event system without knowing which modules consume them.
