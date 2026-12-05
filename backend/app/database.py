@@ -97,6 +97,19 @@ def initialize_database() -> None:
         """)
 
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS event_dispatches (
+                event_id TEXT NOT NULL,
+                module_name TEXT NOT NULL,
+                job_id TEXT,
+                status TEXT NOT NULL DEFAULT 'pending',
+                error TEXT,
+                created_at TEXT NOT NULL,
+                completed_at TEXT,
+                PRIMARY KEY (event_id, module_name)
+            )
+        """)
+
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS workflows (
                 workflow_id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -509,3 +522,179 @@ def count_jobs(workflow_id: str) -> int:
         ).fetchone()
 
         return row[0]
+
+
+def create_event_dispatch(event_id: str, module_name: str) -> bool:
+    """Create a pending event delivery record.
+
+    Inputs:
+        event_id: Event identifier
+        module_name: Subscriber module name
+
+    Returns:
+        bool: True if created, False if already exists
+    """
+    with get_connection() as connection:
+        cursor = connection.execute("""
+            INSERT OR IGNORE INTO event_dispatches (
+                event_id, module_name, status, created_at
+            )
+            VALUES (?, ?, 'pending', ?)
+        """, (event_id, module_name, datetime.now(timezone.utc).isoformat()))
+
+    return cursor.rowcount > 0
+
+
+def update_event_dispatch(event_id: str, module_name: str, status: str, job_id: str | None = None, error: str | None = None) -> None:
+    """Update an event delivery record.
+
+    Inputs:
+        event_id: Event identifier
+        module_name: Subscriber module name
+        status: New delivery status
+        job_id: Associated subscriber job ID
+        error: Optional delivery error
+
+    Returns:
+        None
+    """
+    completed_at = datetime.now(timezone.utc).isoformat() if status in ("completed", "failed") else None
+
+    with get_connection() as connection:
+        connection.execute("""
+            UPDATE event_dispatches
+            SET status = ?,
+                job_id = COALESCE(?, job_id),
+                error = ?,
+                completed_at = ?
+            WHERE event_id = ? AND module_name = ?
+        """, (status, job_id, error, completed_at, event_id, module_name))
+
+
+def list_pending_event_dispatches() -> list[dict]:
+    """List event deliveries awaiting dispatch.
+
+    Inputs:
+        None
+
+    Returns:
+        list[dict]: Pending delivery records
+    """
+    with get_connection() as connection:
+        rows = connection.execute("""
+            SELECT *
+            FROM event_dispatches
+            WHERE status = 'pending'
+            ORDER BY created_at
+        """).fetchall()
+
+    return [dict(row) for row in rows]
+
+
+def get_event_dispatch(event_id: str, module_name: str) -> dict | None:
+    """Retrieve an event delivery record.
+
+    Inputs:
+        event_id: Event identifier
+        module_name: Subscriber module name
+
+    Returns:
+        dict | None: Delivery record, or None if not found
+    """
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT *
+            FROM event_dispatches
+            WHERE event_id = ? AND module_name = ?
+        """, (event_id, module_name)).fetchone()
+
+    return dict(row) if row else None
+
+
+def save_event_job(task: Task, event_id: str, module_name: str, resource_type: str | None = None, resource_key: str | None = None) -> bool:
+    """Atomically save an event-triggered job and its delivery record.
+
+    Inputs:
+        task: Subscriber job
+        event_id: Source event identifier
+        module_name: Subscriber module name
+        resource_type: Optional resource type
+        resource_key: Optional normalized resource key
+
+    Returns:
+        bool: True if created, False if already delivered or deduplicated
+    """
+    with get_connection() as connection:
+        connection.execute("""
+            INSERT OR IGNORE INTO event_dispatches (
+                event_id, module_name, status, created_at
+            )
+            VALUES (?, ?, 'pending', ?)
+        """, (event_id, module_name, datetime.now(timezone.utc).isoformat()))
+
+        dispatch = connection.execute("""
+            SELECT status FROM event_dispatches
+            WHERE event_id = ? AND module_name = ?
+        """, (event_id, module_name)).fetchone()
+
+        if dispatch["status"] != "pending":
+            return False
+
+        if task.workflow_id and resource_type and resource_key:
+            cursor = connection.execute("""
+                INSERT OR IGNORE INTO workflow_resources (
+                    workflow_id, module_name, resource_key, first_seen_at
+                )
+                VALUES (?, ?, ?, ?)
+            """, (
+                task.workflow_id,
+                module_name,
+                f"{resource_type}:{resource_key}",
+                datetime.now(timezone.utc).isoformat()
+            ))
+
+            if cursor.rowcount == 0:
+                connection.execute("""
+                    UPDATE event_dispatches
+                    SET status = 'completed',
+                        error = 'Resource already claimed',
+                        completed_at = ?
+                    WHERE event_id = ? AND module_name = ?
+                """, (
+                    datetime.now(timezone.utc).isoformat(),
+                    event_id,
+                    module_name
+                ))
+                return False
+
+        connection.execute("""
+            INSERT INTO jobs (
+                job_id, module, workflow_id, status, config, inputs,
+                output, error, event_depth, progress_current, progress_total,
+                created_at, started_at, completed_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            task.job_id,
+            task.module,
+            task.workflow_id,
+            task.status,
+            json.dumps(task.config),
+            json.dumps(task.inputs),
+            json.dumps(task.output) if task.output is not None else None,
+            task.error,
+            task.event_depth,
+            task.progress_current,
+            task.progress_total,
+            task.created_at.isoformat(),
+            task.started_at.isoformat() if task.started_at else None,
+            task.completed_at.isoformat() if task.completed_at else None
+        ))
+
+        connection.execute("""
+            UPDATE event_dispatches
+            SET status = 'queued', job_id = ?
+            WHERE event_id = ? AND module_name = ?
+        """, (task.job_id, event_id, module_name))
+
+    return True

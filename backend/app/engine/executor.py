@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
-from app.database import count_jobs, get_job, get_workflow, save_job, save_log, list_jobs
+from app.database import count_jobs, get_job, get_workflow, save_job, save_log, list_jobs, save_event_job
 from app.engine.context import JobContext
 from app.models.task import Task
 from app.modules.base import Module
@@ -24,7 +24,7 @@ class Executor:
         self.dispatcher = EventDispatcher(registry, self)
         self._workflow_locks = {}
 
-    async def start(self, module_name: str, config: dict, inputs: dict, workflow_id: str | None = None, event_depth: int = 0) -> Task:
+    async def start(self, module_name: str, config: dict, inputs: dict, workflow_id: str | None = None, event_depth: int = 0, event_id: str | None = None, resource_type: str | None = None, resource_key: str | None = None) -> Task | None:
         """Validate and queue a module job.
 
         Inputs:
@@ -33,6 +33,9 @@ class Executor:
             inputs: Module input data
             workflow_id: Optional workflow identifier
             event_depth: Event tree depth
+            event_id: Event id
+            resource_type: Resource type
+            resource_key: Resource key value
 
         Returns:
             Task: Newly created job
@@ -53,12 +56,12 @@ class Executor:
                 if count_jobs(workflow_id) >= workflow.max_jobs:
                     raise ValueError(f"Workflow job limit reached: {workflow.max_jobs}")
 
-                return await self._create_job(module_name, module, validated_config, validated_inputs, workflow_id, event_depth)
+                return await self._create_job(module_name=module_name, module=module, config=validated_config, inputs=validated_inputs, workflow_id=workflow_id, event_depth=event_depth, event_id=event_id, resource_type=resource_type, resource_key=resource_key)
 
-        return await self._create_job(module_name, module, validated_config, validated_inputs, workflow_id=workflow_id, event_depth=event_depth)
+        return await self._create_job(module_name=module_name, module=module, config=validated_config, inputs=validated_inputs, workflow_id=workflow_id, event_depth=event_depth, event_id=event_id, resource_type=resource_type, resource_key=resource_key)
 
 
-    async def _create_job(self, module_name: str, module: Module, config: BaseModel, inputs: BaseModel, workflow_id: str | None = None, event_depth: int = 0) -> Task:
+    async def _create_job(self, module_name: str, module: Module, config: BaseModel, inputs: BaseModel, workflow_id: str | None = None, event_depth: int = 0, event_id: str | None = None, resource_type: str | None = None, resource_key: str | None = None) -> Task | None:
         """Create, persist, and queue a job.
 
         Inputs:
@@ -68,9 +71,12 @@ class Executor:
             inputs: Validated module inputs
             workflow_id: Optional workflow identifier
             event_depth: Event tree depth
+            event_id: Optional source event identifier
+            resource_type: Optional resource type
+            resource_key: Optional normalized resource key
 
         Returns:
-            Task: Newly created job
+            Task | None: Newly created job, or None if already delivered
         """
         job = Task(
             job_id=str(uuid4()),
@@ -83,10 +89,17 @@ class Executor:
             event_depth=event_depth
         )
 
+        if event_id:
+            saved = save_event_job(job, event_id, module_name, resource_type, resource_key)
+
+            if not saved:
+                return None
+        else:
+            save_job(job)
+
         self.jobs[job.job_id] = job
         self._pending[job.job_id] = (module, config, inputs)
 
-        save_job(job)
         await self.scheduler.submit(job.job_id)
 
         return job
