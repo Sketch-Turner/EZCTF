@@ -9,7 +9,7 @@ def test_module_discovery():
     names = {module["name"] for module in modules}
 
     assert "Ping" in names
-    assert "IOTest" in names
+    assert "io_test" in names
     assert "host_info" in names
 
     print("Module discovery test passed")
