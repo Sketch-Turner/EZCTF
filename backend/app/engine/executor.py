@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
-from app.database import count_jobs, get_job, get_workflow, save_job, save_log
+from app.database import count_jobs, get_job, get_workflow, save_job, save_log, list_jobs
 from app.engine.context import JobContext
 from app.models.task import Task
 from app.modules.base import Module
@@ -254,3 +254,30 @@ class Executor:
             return None
 
         return workflow.workflow_id, workflow.max_concurrent_jobs
+
+
+    async def recover(self) -> None:
+        """Restore queued jobs from the database and resubmit them.
+
+        Inputs:
+            None
+
+        Returns:
+            None
+        """
+        for job in list_jobs(status="queued", limit=-1):
+            try:
+                module = self.registry.get(job.module)
+                config = module.config_schema.model_validate(job.config)
+                inputs = module.input_schema.model_validate(job.inputs)
+
+                self.jobs[job.job_id] = job
+                self._pending[job.job_id] = (module, config, inputs)
+
+                await self.scheduler.submit(job.job_id)
+
+            except Exception as exc:
+                job.status = "failed"
+                job.error = f"Job recovery failed: {exc}"
+                job.completed_at = datetime.now(timezone.utc)
+                save_job(job)

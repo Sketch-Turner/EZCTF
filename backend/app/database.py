@@ -203,35 +203,38 @@ def get_job(job_id: str) -> Task | None:
     return row_to_job(row) if row else None
 
 
-def list_jobs(status: str | None = None, module: str | None = None, workflow_id: str | None = None, limit: int = 100, offset: int = 0) -> list[Task]:
+def list_jobs(status: str | None = None, module: str | None = None, limit: int = 100, offset: int = 0) -> list[Task]:
     """List persisted jobs with optional filters and pagination.
 
     Inputs:
         status: Optional job status filter
         module: Optional module name filter
-        limit: Maximum number of jobs
+        limit: Maximum number of jobs; -1 returns all jobs
         offset: Number of jobs to skip
 
     Returns:
-        list[Task]: Matching jobs, newest first
+        list[Task]: Matching jobs
     """
-    query = "SELECT * FROM jobs WHERE 1 = 1"
+    query = "SELECT * FROM jobs"
+    conditions = []
     params = []
 
-    if status is not None:
-        query += " AND status = ?"
+    if status:
+        conditions.append("status = ?")
         params.append(status)
 
-    if module is not None:
-        query += " AND module = ?"
+    if module:
+        conditions.append("module = ?")
         params.append(module)
 
-    if workflow_id is not None:
-        query += " AND workflow_id = ?"
-        params.append(workflow_id)
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
 
-    query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
-    params.extend([limit, offset])
+    query += " ORDER BY created_at DESC"
+
+    if limit != -1:
+        query += " LIMIT ? OFFSET ?"
+        params.extend([limit, offset])
 
     with get_connection() as connection:
         rows = connection.execute(query, params).fetchall()

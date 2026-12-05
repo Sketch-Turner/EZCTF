@@ -16,6 +16,7 @@ executor = Executor(registry)
 async def lifespan(app: FastAPI):
     initialize_database()
     await executor.scheduler.start(executor._dispatch)
+    await executor.recover()
     yield
     await executor.scheduler.stop()
 
