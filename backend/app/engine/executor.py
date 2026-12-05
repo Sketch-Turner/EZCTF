@@ -20,7 +20,7 @@ class Executor:
         self.jobs = {}
         self._running = {}
         self._pending = {}
-        self.scheduler = JobScheduler(max_workers=2)
+        self.scheduler = JobScheduler(max_workers=2, get_group=self._get_job_group)
         self.dispatcher = EventDispatcher(registry, self)
         self._workflow_locks = {}
 
@@ -55,7 +55,7 @@ class Executor:
 
                 return await self._create_job(module_name, module, validated_config, validated_inputs, workflow_id, event_depth)
 
-        return await self._create_job(module_name, module, validated_config, validated_inputs, event_depth)
+        return await self._create_job(module_name, module, validated_config, validated_inputs, workflow_id=workflow_id, event_depth=event_depth)
 
 
     async def _create_job(self, module_name: str, module: Module, config: BaseModel, inputs: BaseModel, workflow_id: str | None = None, event_depth: int = 0) -> Task:
@@ -230,3 +230,25 @@ class Executor:
         save_log(job_id, "Job cancelled", "WARNING")
 
         return job
+
+
+    def _get_job_group(self, job_id: str) -> tuple[str, int] | None:
+        """Get the workflow concurrency limit for a job.
+
+        Inputs:
+            job_id: Job identifier
+
+        Returns:
+            Workflow ID and concurrency limit, or None
+        """
+        job = self.get(job_id)
+
+        if job.workflow_id is None:
+            return None
+
+        workflow = get_workflow(job.workflow_id)
+
+        if workflow is None:
+            return None
+
+        return workflow.workflow_id, workflow.max_concurrent_jobs

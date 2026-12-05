@@ -104,6 +104,7 @@ def initialize_database() -> None:
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
                 max_jobs INTEGER NOT NULL DEFAULT 500,
+                max_concurrent_jobs INTEGER NOT NULL DEFAULT 2,
                 max_event_depth INTEGER NOT NULL DEFAULT 10
             )
         """)
@@ -381,10 +382,10 @@ def save_workflow(workflow: Workflow) -> None:
             """
             INSERT INTO workflows (
                 workflow_id, name, description, status,
-                modules, created_at, updated_at, max_jobs,
-                max_event_depth
+                modules, created_at, updated_at,
+                max_jobs, max_concurrent_jobs, max_event_depth
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(workflow_id) DO UPDATE SET
                 name = excluded.name,
                 description = excluded.description,
@@ -392,6 +393,7 @@ def save_workflow(workflow: Workflow) -> None:
                 modules = excluded.modules,
                 updated_at = excluded.updated_at,
                 max_jobs = excluded.max_jobs,
+                max_concurrent_jobs = excluded.max_concurrent_jobs,
                 max_event_depth = excluded.max_event_depth
             """,
             (
@@ -403,6 +405,7 @@ def save_workflow(workflow: Workflow) -> None:
                 workflow.created_at.isoformat(),
                 workflow.updated_at.isoformat(),
                 workflow.max_jobs,
+                workflow.max_concurrent_jobs,
                 workflow.max_event_depth
             )
         )

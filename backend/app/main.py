@@ -33,6 +33,7 @@ class WorkflowRequest(BaseModel):
     description: str = ""
     modules: list[WorkflowModule] = Field(default_factory=list)
     max_jobs: int = Field(default=500, ge=1)
+    max_concurrent_jobs: int = Field(default=2, ge=1)
     max_event_depth: int = Field(default=10, ge=0)
 
 
