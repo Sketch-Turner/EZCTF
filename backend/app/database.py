@@ -318,7 +318,7 @@ def save_event(event: Event) -> None:
             INSERT INTO events (
                 event_id, workflow_id, job_id, source_module,
                 event_type, event_depth, payload, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 event.event_id,
