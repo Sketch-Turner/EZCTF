@@ -77,6 +77,8 @@ class Executor:
             module=module_name,
             workflow_id=workflow_id,
             status="queued",
+            config=config.model_dump(mode="json"),
+            inputs=inputs.model_dump(mode="json"),
             created_at=datetime.now(timezone.utc),
             event_depth=event_depth
         )

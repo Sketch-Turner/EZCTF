@@ -49,6 +49,8 @@ def initialize_database() -> None:
                 workflow_id TEXT,
                 module TEXT NOT NULL,
                 status TEXT NOT NULL,
+                config TEXT NOT NULL DEFAULT '{}',
+                inputs TEXT NOT NULL DEFAULT '{}',
                 output TEXT,
                 error TEXT,
                 event_depth INTEGER NOT NULL DEFAULT 0,
@@ -74,11 +76,11 @@ def initialize_database() -> None:
         connection.execute("""
             UPDATE jobs
             SET status = 'failed',
-                error = 'Backend restarted before job completed',
+                error = 'Backend restarted while job was running',
                 completed_at = ?
-            WHERE status IN ('pending', 'queued', 'running')
+            WHERE status = 'running'
         """, (
-            datetime.now(timezone.utc),
+            datetime.now(timezone.utc).isoformat(),
         ))
 
         connection.execute("""
@@ -129,14 +131,16 @@ def save_job(task: Task) -> None:
     with get_connection() as connection:
         connection.execute("""
             INSERT INTO jobs (
-                job_id, module, workflow_id, status, output, error, event_depth,
-                progress_current, progress_total,
+                job_id, module, workflow_id, status, config, inputs,
+                output, error, event_depth, progress_current, progress_total,
                 created_at, started_at, completed_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(job_id) DO UPDATE SET
                 workflow_id = excluded.workflow_id,
                 status = excluded.status,
+                config = excluded.config,
+                inputs = excluded.inputs,
                 output = excluded.output,
                 error = excluded.error,
                 event_depth = excluded.event_depth,
@@ -149,6 +153,8 @@ def save_job(task: Task) -> None:
             task.module,
             task.workflow_id,
             task.status,
+            json.dumps(task.config),
+            json.dumps(task.inputs),
             json.dumps(task.output) if task.output is not None else None,
             task.error,
             task.event_depth,
@@ -171,6 +177,8 @@ def row_to_job(row: sqlite3.Row) -> Task:
     """
     data = dict(row)
     data["output"] = json.loads(data["output"]) if data["output"] else None
+    data["config"] = json.loads(data["config"])
+    data["inputs"] = json.loads(data["inputs"])
     return Task.model_validate(data)
 
 

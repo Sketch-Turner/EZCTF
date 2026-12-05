@@ -9,6 +9,8 @@ class Task(BaseModel):
     workflow_id: str | None = None
     module: str
     status: Literal["pending", "queued", "running", "completed", "failed", "cancelled"] = "pending"
+    config: dict = Field(default_factory=dict)
+    inputs: dict = Field(default_factory=dict)
     output: dict | None = None
     error: str | None = None
     progress_current: int = 0
