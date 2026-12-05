@@ -9,17 +9,13 @@ from app.modules.registry import registry
 async def test_workflow_job_association():
     executor = Executor(registry)
 
-    print("Registered modules:")
-    for module in registry.list():
-        print(module)
-
     workflow_id = "test-workflow-001"
     workflow = Workflow(
         workflow_id=workflow_id,
         status="running",
         name="Workflow Job Test",
         modules=[
-            WorkflowModule(module_name="ping", start=True),
+            WorkflowModule(module_name="Ping", start=True),
             WorkflowModule(module_name="host_info")
         ]
     )
@@ -61,17 +57,6 @@ async def test_workflow_job_association():
         item for item in list_jobs(workflow_id=workflow_id)
         if item.job_id != job.job_id
     ]
-
-    print("Published events:")
-    for event in events:
-        print(event.event_type, event.payload)
-
-    print("Workflow modules:")
-    print(workflow.modules)
-
-    print("Jobs:")
-    for item in list_jobs(workflow_id=workflow_id):
-        print(item.module, item.status, item.error)
 
     assert subscriber_jobs
     assert all(item.workflow_id == workflow_id for item in subscriber_jobs)
