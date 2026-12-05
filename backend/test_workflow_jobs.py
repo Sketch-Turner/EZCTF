@@ -12,6 +12,7 @@ async def test_workflow_job_association():
     workflow_id = "test-workflow-001"
     workflow = Workflow(
         workflow_id=workflow_id,
+        status="running",
         name="Workflow Job Test"
     )
 
