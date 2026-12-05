@@ -2,6 +2,8 @@ import importlib
 import inspect
 import pkgutil
 
+from pydantic import BaseModel
+
 from app.modules.base import Module
 
 
@@ -18,6 +20,7 @@ class ModuleRegistry:
         Returns:
             None
         """
+        self._validate(module)
         if module.name in self._modules:
             raise ValueError(f"Module already registered: {module.name}")
 
@@ -45,6 +48,29 @@ class ModuleRegistry:
                     and not inspect.isabstract(candidate)
                 ):
                     self.register(candidate())
+
+    def _validate(self, module: Module) -> None:
+        """Validate a module implementation.
+
+        Inputs:
+            module: Module instance
+
+        Returns:
+            None
+        """
+        for attribute in ("name", "description", "version"):
+            value = getattr(module, attribute, None)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Invalid module {type(module).__name__}: missing or invalid {attribute}")
+
+        for attribute in ("config_schema", "input_schema", "output_schema"):
+            schema = getattr(module, attribute, None)
+            if not isinstance(schema, type) or not issubclass(schema, BaseModel):
+                raise ValueError(f"Invalid module {module.name}: {attribute} must be a Pydantic model")
+
+        subscriptions = getattr(module, "event_subscriptions", None)
+        if not isinstance(subscriptions, list) or not all(isinstance(event, str) for event in subscriptions):
+            raise ValueError(f"Invalid module {module.name}: event_subscriptions must be a list of strings")
 
     def get(self, name: str) -> Module:
         """Get a registered module.
