@@ -1,7 +1,8 @@
+import importlib
+import inspect
+import pkgutil
+
 from app.modules.base import Module
-from app.modules.examples.ping import Ping
-from app.modules.examples.io_test import IOTest
-from app.modules.examples.host_info import HostInfo
 
 
 class ModuleRegistry:
@@ -21,6 +22,29 @@ class ModuleRegistry:
             raise ValueError(f"Module already registered: {module.name}")
 
         self._modules[module.name] = module
+
+    def discover(self, package_name: str = "app.modules") -> None:
+        """Discover and register concrete Module subclasses.
+
+        Inputs:
+            package_name: Package to search recursively
+
+        Returns:
+            None
+        """
+        package = importlib.import_module(package_name)
+
+        for _, module_name, _ in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
+            imported = importlib.import_module(module_name)
+
+            for _, candidate in inspect.getmembers(imported, inspect.isclass):
+                if (
+                    candidate is not Module
+                    and issubclass(candidate, Module)
+                    and candidate.__module__ == imported.__name__
+                    and not inspect.isabstract(candidate)
+                ):
+                    self.register(candidate())
 
     def get(self, name: str) -> Module:
         """Get a registered module.
@@ -55,7 +79,6 @@ class ModuleRegistry:
             for module in self._modules.values()
         ]
 
-
     def subscribers(self, event_type: str) -> list[Module]:
         """Find modules subscribed to an event type.
 
@@ -72,6 +95,3 @@ class ModuleRegistry:
 
 
 registry = ModuleRegistry()
-registry.register(Ping())
-registry.register(IOTest())
-registry.register(HostInfo())

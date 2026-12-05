@@ -14,10 +14,14 @@ executor = Executor(registry)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    registry.discover()
+
     initialize_database()
     await executor.scheduler.start(executor._dispatch)
     await executor.recover()
+
     yield
+
     await executor.scheduler.stop()
 
 app = FastAPI(title="EZCTF API", lifespan=lifespan)
