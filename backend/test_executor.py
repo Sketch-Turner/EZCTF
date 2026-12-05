@@ -7,13 +7,27 @@ from app.modules.registry import registry
 async def main():
     executor = Executor(registry)
 
-    result = await executor.start(
-        module_name="Ping",
-        config={"count": 2, "timeout": 2},
-        inputs={"host": "127.0.0.1"}
-    )
+    await executor.scheduler.start(executor._dispatch)
 
-    print(result)
+    try:
+        job = await executor.start(
+            module_name="Ping",
+            config={"count": 2, "timeout": 2},
+            inputs={"host": "127.0.0.1"}
+        )
+
+        await executor.scheduler.queue.join()
+
+        job = executor.get(job.job_id)
+
+        assert job.status == "completed", job.error
+        assert job.output is not None
+
+        print("Job execution test passed")
+
+    finally:
+        await executor.scheduler.stop()
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
