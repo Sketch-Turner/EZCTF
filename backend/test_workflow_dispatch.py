@@ -119,6 +119,36 @@ async def test_stopped_workflow():
     assert jobs == []
 
 
+async def test_duplicate_event():
+    """Verify duplicate events do not create duplicate subscriber jobs."""
+    workflow = Workflow(
+        name="Duplicate event test",
+        status="running",
+        modules=[
+            WorkflowModule(module_name="host_info")
+        ]
+    )
+    save_workflow(workflow)
+
+    executor = Executor(registry)
+
+    event = Event(
+        workflow_id=workflow.workflow_id,
+        job_id="test-source",
+        source_module="ping",
+        event_type="host.reachable",
+        payload={"address": "127.0.0.1"}
+    )
+
+    await executor.dispatcher.publish(event)
+    await executor.dispatcher.publish(event)
+
+    jobs = list_jobs(workflow_id=workflow.workflow_id)
+
+    assert len(jobs) == 1
+    assert jobs[0].module == "host_info"
+
+
 async def main():
     initialize_database()
 
@@ -131,6 +161,8 @@ async def main():
     await test_stopped_workflow()
     print("Stopped workflow test passed")
 
+    await test_duplicate_event()
+    print("Duplicate event test passed")
 
 if __name__ == "__main__":
     asyncio.run(main())

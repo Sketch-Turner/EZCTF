@@ -2,9 +2,10 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from app.database import save_event, save_log, get_workflow
+from app.database import save_event, save_log, get_workflow, claim_resource
 from app.models.event import Event
 from app.modules.registry import ModuleRegistry
+from app.models.resource import WorkflowResource
 
 if TYPE_CHECKING:
     from app.engine.executor import Executor
@@ -58,6 +59,23 @@ class EventDispatcher:
             try:
                 module.input_schema.model_validate(event.payload)
                 module.config_schema.model_validate(config)
+
+                if event.workflow_id:
+                    resource_key = event.payload.get("resource_key")
+
+                    if resource_key is None:
+                        resource_key = str(sorted(event.payload.items()))
+
+                    claimed = claim_resource(
+                        WorkflowResource(
+                            workflow_id=event.workflow_id,
+                            module_name=module.name,
+                            resource_key=resource_key
+                        )
+                    )
+
+                    if not claimed:
+                        continue
 
                 job = await self.executor.start(
                     module.name,
