@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
-from app.database import get_job, save_job, save_log
+from app.database import count_jobs, get_job, get_workflow, save_job, save_log
 from app.engine.context import JobContext
 from app.models.task import Task
 from app.modules.base import Module
@@ -22,6 +22,7 @@ class Executor:
         self._pending = {}
         self.scheduler = JobScheduler(max_workers=2)
         self.dispatcher = EventDispatcher(registry, self)
+        self._workflow_locks = {}
 
     async def start(self, module_name: str, config: dict, inputs: dict, workflow_id: str | None = None) -> Task:
         """Validate and queue a module job.
@@ -30,6 +31,7 @@ class Executor:
             module_name: Registered module name
             config: Module configuration
             inputs: Module input data
+            workflow_id: Optional workflow identifier
 
         Returns:
             Task: Newly created job
@@ -38,6 +40,36 @@ class Executor:
         validated_config = module.config_schema.model_validate(config)
         validated_inputs = module.input_schema.model_validate(inputs)
 
+        if workflow_id:
+            lock = self._workflow_locks.setdefault(workflow_id, asyncio.Lock())
+
+            async with lock:
+                workflow = get_workflow(workflow_id)
+
+                if workflow is None:
+                    raise ValueError(f"Unknown workflow: {workflow_id}")
+
+                if count_jobs(workflow_id) >= workflow.max_jobs:
+                    raise ValueError(f"Workflow job limit reached: {workflow.max_jobs}")
+
+                return await self._create_job(module_name, module, validated_config, validated_inputs, workflow_id)
+
+        return await self._create_job(module_name, module, validated_config, validated_inputs)
+
+
+    async def _create_job(self, module_name: str, module: Module, config: BaseModel, inputs: BaseModel, workflow_id: str | None = None) -> Task:
+        """Create, persist, and queue a job.
+
+        Inputs:
+            module_name: Registered module name
+            module: Module instance
+            config: Validated module configuration
+            inputs: Validated module inputs
+            workflow_id: Optional workflow identifier
+
+        Returns:
+            Task: Newly created job
+        """
         job = Task(
             job_id=str(uuid4()),
             module=module_name,
@@ -47,12 +79,13 @@ class Executor:
         )
 
         self.jobs[job.job_id] = job
-        self._pending[job.job_id] = (module, validated_config, validated_inputs)
+        self._pending[job.job_id] = (module, config, inputs)
 
         save_job(job)
         await self.scheduler.submit(job.job_id)
 
         return job
+
 
     async def _dispatch(self, job_id: str) -> None:
         """Dispatch a queued job for execution.
