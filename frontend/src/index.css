@@ -1,3 +1,6 @@
+
+@import "@xyflow/react/dist/style.css";
+
 * {
     box-sizing: border-box;
 }
@@ -11,93 +14,187 @@ body {
 
 button {
     cursor: pointer;
+    color: inherit;
 }
 
-.app {
+.workflow-page {
     height: 100vh;
     display: flex;
     flex-direction: column;
 }
 
-.topbar {
+.workflow-toolbar {
     height: 55px;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 24px;
-    padding: 0 20px;
+    justify-content: space-between;
+    padding: 0 18px;
     background: #20232a;
     border-bottom: 1px solid #353942;
 }
 
-.topbar h2 {
-    margin: 0;
-    font-size: 18px;
-}
-
-.topbar span {
+.workflow-toolbar span {
     color: #9ca3af;
-    font-size: 14px;
 }
 
-.workspace {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 220px minmax(0, 1fr) 280px;
+.workflow-actions {
+    display: flex;
+    gap: 8px;
 }
 
-.sidebar,
-.properties {
-    padding: 16px;
-    background: #20232a;
-}
-
-.sidebar {
-    border-right: 1px solid #353942;
-}
-
-.properties {
-    border-left: 1px solid #353942;
-}
-
-.sidebar h3,
-.properties h3 {
-    margin-top: 0;
-    font-size: 14px;
-}
-
-.sidebar button {
-    width: 100%;
-    padding: 10px;
-    color: white;
+.workflow-actions button {
+    padding: 8px 14px;
     background: #343a46;
     border: 1px solid #454c59;
     border-radius: 5px;
 }
 
-.properties p {
+.workflow-actions .run-button {
+    background: #256b48;
+    border-color: #34875e;
+}
+
+.workflow-layout {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr) 260px;
+}
+
+.module-sidebar,
+.node-properties {
+    padding: 16px;
+    background: #20232a;
+    overflow-y: auto;
+}
+
+.module-sidebar {
+    border-right: 1px solid #353942;
+}
+
+.node-properties {
+    border-left: 1px solid #353942;
+}
+
+.module-sidebar h3,
+.node-properties h3 {
+    margin-top: 0;
+    font-size: 14px;
+}
+
+.module-sidebar p,
+.node-properties p {
     color: #9ca3af;
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 1.5;
 }
 
-.canvas {
-    position: relative;
-    overflow: hidden;
-    background-color: #17191f;
-    background-image: radial-gradient(#383d48 1px, transparent 1px);
-    background-size: 20px 20px;
-}
-
-.canvas-placeholder {
-    position: absolute;
-    inset: 0;
+.module-item {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    color: #9ca3af;
+    gap: 6px;
+    padding: 11px;
+    margin-top: 8px;
+    background: #292e38;
+    border: 1px solid #3b424f;
+    border-radius: 5px;
+    cursor: grab;
 }
 
-.canvas-placeholder h2 {
+.module-item:hover {
+    background: #343b48;
+    border-color: #64748b;
+}
+
+.module-item:active {
+    cursor: grabbing;
+}
+
+.module-item strong {
+    font-size: 12px;
+}
+
+.module-item span {
+    color: #9ca3af;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.workflow-canvas {
+    min-width: 0;
+    background: #17191f;
+}
+
+.module-node {
+    min-width: 190px;
+    background: #252a34;
+    border: 1px solid #454d5b;
+    border-radius: 7px;
     color: #e5e7eb;
+    box-shadow: 0 4px 12px #0005;
+}
+
+.module-node.selected {
+    border: 1px solid #60a5fa;
+    box-shadow: 0 0 0 1px #60a5fa;
+}
+
+.module-node-header {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px;
+    border-bottom: 1px solid #3b424f;
+    font-size: 12px;
+}
+
+.module-node-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #60a5fa;
+}
+
+.module-node-description {
+    padding: 10px 11px;
+    color: #aab2c0;
+    font-size: 11px;
+}
+
+.module-node-ports {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 11px;
+    border-top: 1px solid #3b424f;
+    color: #9ca3af;
+    font-size: 10px;
+}
+
+.module-node .react-flow__handle {
+    width: 9px;
+    height: 9px;
+    background: #60a5fa;
+    border: 2px solid #252a34;
+}
+
+.property-label {
+    margin-top: 20px;
+    margin-bottom: 5px;
+}
+
+.node-properties code {
+    font-size: 10px;
+    color: #93c5fd;
+    overflow-wrap: anywhere;
+}
+
+.react-flow__controls button {
+    background: #252a34;
+    fill: #e5e7eb;
+    border-color: #454d5b;
+}
+
+.react-flow__minimap {
+    background: #252a34;
 }
