@@ -29,3 +29,33 @@ export async function getModules(): Promise<ModuleDefinition[]> {
 
     return response.json();
 }
+
+export type WorkflowModule = {
+    module_name: string;
+    enabled: boolean;
+    start: boolean;
+    config: Record<string, unknown>;
+};
+
+export type Workflow = {
+    workflow_id: string;
+    name: string;
+    description: string;
+    status: string;
+    modules: WorkflowModule[];
+    created_at: string;
+    updated_at: string;
+    max_jobs: number;
+    max_concurrent_jobs: number;
+    max_event_depth: number;
+};
+
+export async function getWorkflows(): Promise<Workflow[]> {
+    const response = await fetch("/api/workflows");
+
+    if (!response.ok) {
+        throw new Error(`Failed to load workflows: ${response.status}`);
+    }
+
+    return response.json();
+}
