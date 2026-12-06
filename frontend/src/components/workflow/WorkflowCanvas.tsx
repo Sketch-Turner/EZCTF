@@ -16,25 +16,28 @@ import {
 } from "@xyflow/react";
 
 import ModuleNode, { type ModuleNodeData } from "./ModuleNode";
+import { useEffect, useState } from "react";
+import { getModules, type ModuleDefinition } from "../../api/client";
 
 const nodeTypes: NodeTypes = {
     module: ModuleNode
 };
 
-const modules = [
-    { name: "Target Input", description: "Provides the initial target." },
-    { name: "DNS Enumeration", description: "Discovers DNS records and hosts." },
-    { name: "Nmap", description: "Scans hosts and identifies open ports." },
-    { name: "HTTP Discovery", description: "Discovers HTTP services." },
-    { name: "Directory Fuzzing", description: "Discovers web directories and files." },
-    { name: "Fingerprinting", description: "Identifies technologies and services." },
-    { name: "Vulnerability Scan", description: "Scans discovered services for vulnerabilities." }
-];
-
 function Canvas() {
     const [nodes, setNodes, onNodesChange] = useNodesState<Node<ModuleNodeData>>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const { screenToFlowPosition } = useReactFlow();
+
+    const [modules, setModules] = useState<ModuleDefinition[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        getModules()
+            .then(setModules)
+            .catch(error => setError(error.message))
+            .finally(() => setLoading(false));
+    }, []);
 
     const onConnect = useCallback((connection: Connection) => {
         setEdges(current => addEdge({
@@ -44,11 +47,8 @@ function Canvas() {
         }, current));
     }, [setEdges]);
 
-    const onDragStart = (event: React.DragEvent, moduleName: string, description: string) => {
-        event.dataTransfer.setData("application/reactflow", JSON.stringify({
-            moduleName,
-            description
-        }));
+    const onDragStart = (event: React.DragEvent, module: ModuleDefinition) => {
+        event.dataTransfer.setData("application/reactflow", JSON.stringify(module));
         event.dataTransfer.effectAllowed = "move";
     };
 
@@ -63,17 +63,16 @@ function Canvas() {
         const data = event.dataTransfer.getData("application/reactflow");
         if (!data) return;
 
-        const module = JSON.parse(data) as ModuleNodeData;
-        const position = screenToFlowPosition({
-            x: event.clientX,
-            y: event.clientY
-        });
+        const module = JSON.parse(data) as ModuleDefinition;
 
         const node: Node<ModuleNodeData> = {
             id: crypto.randomUUID(),
             type: "module",
             position,
-            data: module
+            data: {
+                moduleName: module.name,
+                description: module.description
+            }
         };
 
         setNodes(current => [...current, node]);
@@ -87,15 +86,24 @@ function Canvas() {
                 <h3>Modules</h3>
                 <p>Drag modules onto the canvas.</p>
 
+                {loading && <p>Loading modules...</p>}
+
+                {error && <p className="error-message">{error}</p>}
+
+                {!loading && !error && modules.length === 0 && (
+                    <p>No modules registered.</p>
+                )}
+
                 {modules.map(module => (
                     <div
                         key={module.name}
                         className="module-item"
                         draggable
-                        onDragStart={event => onDragStart(event, module.name, module.description)}
+                        onDragStart={event => onDragStart(event, module)}
                     >
                         <strong>{module.name}</strong>
                         <span>{module.description}</span>
+                        <span>Version {module.version}</span>
                     </div>
                 ))}
             </aside>
