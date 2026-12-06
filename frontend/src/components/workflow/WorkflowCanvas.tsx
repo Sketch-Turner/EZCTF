@@ -17,7 +17,6 @@ import {
 
 
 import { useEffect, useState } from "react";
-import { ReactFlow, Background, Controls, type Node } from "@xyflow/react";
 import { getModules, getWorkflows, type ModuleDefinition, type Workflow } from "../../api/client";
 import ModuleNode from "./ModuleNode";
 
