@@ -18,11 +18,7 @@ Examples include:
 
 - Ping: Test whether a host is reachable.
 - DNS Enumeration: Discover DNS records and subdomains.
-- Nmap: Discover open ports and running services.
-- HTTP Discovery: Identify accessible web services.
 - Directory Enumeration: Discover files and directories on web servers.
-- Fingerprinting: Identify technologies and service versions.
-- Vulnerability Scanning: Identify potential vulnerabilities.
 
 A module should perform one well-defined responsibility and expose its results through a structured output.
 
