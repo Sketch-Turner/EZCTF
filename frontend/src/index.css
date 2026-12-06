@@ -1,0 +1,103 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #15171c;
+    color: #e5e7eb;
+}
+
+button {
+    cursor: pointer;
+}
+
+.app {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.topbar {
+    height: 55px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 0 20px;
+    background: #20232a;
+    border-bottom: 1px solid #353942;
+}
+
+.topbar h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.topbar span {
+    color: #9ca3af;
+    font-size: 14px;
+}
+
+.workspace {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr) 280px;
+}
+
+.sidebar,
+.properties {
+    padding: 16px;
+    background: #20232a;
+}
+
+.sidebar {
+    border-right: 1px solid #353942;
+}
+
+.properties {
+    border-left: 1px solid #353942;
+}
+
+.sidebar h3,
+.properties h3 {
+    margin-top: 0;
+    font-size: 14px;
+}
+
+.sidebar button {
+    width: 100%;
+    padding: 10px;
+    color: white;
+    background: #343a46;
+    border: 1px solid #454c59;
+    border-radius: 5px;
+}
+
+.properties p {
+    color: #9ca3af;
+    font-size: 13px;
+}
+
+.canvas {
+    position: relative;
+    overflow: hidden;
+    background-color: #17191f;
+    background-image: radial-gradient(#383d48 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+.canvas-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #9ca3af;
+}
+
+.canvas-placeholder h2 {
+    color: #e5e7eb;
+}
