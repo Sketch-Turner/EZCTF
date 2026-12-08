@@ -67,7 +67,6 @@ class EventDispatcher:
             return
 
         workflow = get_workflow(event.workflow_id)
-        print(f"Dispatching {event.event_type} from {event.source_module}")
 
         if not workflow or workflow.status != "running":
             return
@@ -84,10 +83,8 @@ class EventDispatcher:
                 continue
 
             module = self.registry.create(item.module_identifier, item.subscriptions)
-            print(f"Checking {module.identifier}: {module.subscriptions}")
 
             if any(self._matches_subscription(subscription, event.event_type) for subscription in module.subscriptions):
-                print(f"Matched {module.identifier}")
                 subscribers.append((module, item.config))
 
         for module, config in subscribers:
@@ -109,7 +106,6 @@ class EventDispatcher:
                     resource_key=event.resource_key,
                     subscriptions=module.subscriptions
                 )
-                print(f"Created job for {module.identifier}: {job.job_id if job else None}")
 
                 if job:
                     save_log(job.job_id, f"Event received: {event.event_type} ({event.event_id})")
