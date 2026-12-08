@@ -2,7 +2,7 @@
 import asyncio
 from uuid import uuid4
 
-from app.database import list_jobs, save_workflow
+from app.database import list_jobs, save_workflow, list_events
 from app.engine.executor import Executor
 from app.models.event import Event
 from app.models.workflow import Workflow, WorkflowModule
@@ -38,6 +38,8 @@ async def test_workflow_event_depth():
         )
 
         await executor.dispatcher.dispatch(event)
+        print("Events:", [(e.event_type, e.payload) for e in list_events(workflow_id=workflow.workflow_id)])
+        print("Jobs:", [(j.module, j.status, j.error) for j in list_jobs(workflow_id=workflow.workflow_id)])
 
         jobs = list_jobs(workflow_id=workflow.workflow_id)
 
