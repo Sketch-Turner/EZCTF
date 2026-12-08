@@ -32,7 +32,9 @@ async def wait_for_jobs(workflow_id: str, expected: int, timeout: float = 5) -> 
 
         await asyncio.sleep(0.05)
 
-    raise TimeoutError(f"Workflow {workflow_id} did not finish in time")
+    jobs = list_jobs(workflow_id=workflow_id)
+    details = [(job.module, job.status, job.error) for job in jobs]
+    raise TimeoutError(f"Workflow {workflow_id} did not finish. Jobs: {details}")
 
 
 async def test_enabled_subscriber():

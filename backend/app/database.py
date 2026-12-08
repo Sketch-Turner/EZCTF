@@ -678,11 +678,11 @@ def save_event_job(task: Task, event_id: str, module_name: str, resource_type: s
 
         connection.execute("""
             INSERT INTO jobs (
-                job_id, module, workflow_id, status, config, inputs,
+                job_id, module, workflow_id, status, config, inputs, subscriptions,
                 output, error, event_depth, progress_current, progress_total,
                 created_at, started_at, completed_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             task.job_id,
             task.module,
@@ -690,6 +690,7 @@ def save_event_job(task: Task, event_id: str, module_name: str, resource_type: s
             task.status,
             json.dumps(task.config),
             json.dumps(task.inputs),
+            json.dumps(task.subscriptions),
             json.dumps(task.output) if task.output is not None else None,
             task.error,
             task.event_depth,
