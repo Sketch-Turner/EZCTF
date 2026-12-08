@@ -8,6 +8,7 @@ class Task(BaseModel):
     job_id: str
     workflow_id: str | None = None
     module: str
+    subscriptions: list[str] = Field(default_factory=list)
     status: Literal["pending", "queued", "running", "completed", "failed", "cancelled"] = "pending"
     config: dict = Field(default_factory=dict)
     inputs: dict = Field(default_factory=dict)

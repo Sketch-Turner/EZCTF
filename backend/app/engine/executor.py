@@ -84,6 +84,7 @@ class Executor:
             job_id=str(uuid4()),
             module=module_identifier,
             workflow_id=workflow_id,
+            subscriptions=module.subscriptions,
             status="queued",
             config=config.model_dump(mode="json"),
             inputs=inputs.model_dump(mode="json"),
@@ -283,7 +284,7 @@ class Executor:
         """
         for job in list_jobs(status="queued", limit=-1):
             try:
-                module = self.registry.create(job.module)
+                module = self.registry.create(job.module, job.subscriptions)
                 config = module.config_schema.model_validate(job.config)
                 inputs = module.input_schema.model_validate(job.inputs)
 

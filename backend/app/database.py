@@ -48,6 +48,7 @@ def initialize_database() -> None:
                 job_id TEXT PRIMARY KEY,
                 workflow_id TEXT,
                 module TEXT NOT NULL,
+                subscriptions TEXT NOT NULL DEFAULT '[]',
                 status TEXT NOT NULL,
                 config TEXT NOT NULL DEFAULT '{}',
                 inputs TEXT NOT NULL DEFAULT '{}',
@@ -144,16 +145,17 @@ def save_job(task: Task) -> None:
     with get_connection() as connection:
         connection.execute("""
             INSERT INTO jobs (
-                job_id, module, workflow_id, status, config, inputs,
+                job_id, module, workflow_id, status, config, inputs, subscriptions,
                 output, error, event_depth, progress_current, progress_total,
                 created_at, started_at, completed_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(job_id) DO UPDATE SET
                 workflow_id = excluded.workflow_id,
                 status = excluded.status,
                 config = excluded.config,
                 inputs = excluded.inputs,
+                subscriptions = excluded.subscriptions,
                 output = excluded.output,
                 error = excluded.error,
                 event_depth = excluded.event_depth,
@@ -168,6 +170,7 @@ def save_job(task: Task) -> None:
             task.status,
             json.dumps(task.config),
             json.dumps(task.inputs),
+            json.dumps(task.subscriptions),
             json.dumps(task.output) if task.output is not None else None,
             task.error,
             task.event_depth,
@@ -192,6 +195,7 @@ def row_to_job(row: sqlite3.Row) -> Task:
     data["output"] = json.loads(data["output"]) if data["output"] else None
     data["config"] = json.loads(data["config"])
     data["inputs"] = json.loads(data["inputs"])
+    data["subscriptions"] = json.loads(data["subscriptions"])
     return Task.model_validate(data)
 
 
