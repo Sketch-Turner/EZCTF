@@ -100,13 +100,13 @@ def initialize_database() -> None:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS event_dispatches (
                 event_id TEXT NOT NULL,
-                module_name TEXT NOT NULL,
+                module_identifier TEXT NOT NULL,
                 job_id TEXT,
                 status TEXT NOT NULL DEFAULT 'pending',
                 error TEXT,
                 created_at TEXT NOT NULL,
                 completed_at TEXT,
-                PRIMARY KEY (event_id, module_name)
+                PRIMARY KEY (event_id, module_identifier)
             )
         """)
 
@@ -128,10 +128,10 @@ def initialize_database() -> None:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS workflow_resources (
                 workflow_id TEXT NOT NULL,
-                module_name TEXT NOT NULL,
+                module_identifier TEXT NOT NULL,
                 resource_key TEXT NOT NULL,
                 first_seen_at TEXT NOT NULL,
-                PRIMARY KEY (workflow_id, module_name, resource_key)
+                PRIMARY KEY (workflow_id, module_identifier, resource_key)
             )
         """)
 
@@ -501,12 +501,12 @@ def claim_resource(resource: WorkflowResource) -> bool:
         cursor = conn.execute(
             """
             INSERT OR IGNORE INTO workflow_resources (
-                workflow_id, module_name, resource_key, first_seen_at
+                workflow_id, module_identifier, resource_key, first_seen_at
             ) VALUES (?, ?, ?, ?)
             """,
             (
                 resource.workflow_id,
-                resource.module_name,
+                resource.module_identifier,
                 resource.resource_key,
                 resource.first_seen_at.isoformat()
             )
@@ -533,12 +533,12 @@ def count_jobs(workflow_id: str) -> int:
         return row[0]
 
 
-def create_event_dispatch(event_id: str, module_name: str) -> bool:
+def create_event_dispatch(event_id: str, module_identifier: str) -> bool:
     """Create a pending event delivery record.
 
     Inputs:
         event_id: Event identifier
-        module_name: Subscriber module name
+        module_identifier: Subscriber module identifier
 
     Returns:
         bool: True if created, False if already exists
@@ -546,20 +546,20 @@ def create_event_dispatch(event_id: str, module_name: str) -> bool:
     with get_connection() as connection:
         cursor = connection.execute("""
             INSERT OR IGNORE INTO event_dispatches (
-                event_id, module_name, status, created_at
+                event_id, module_identifier, status, created_at
             )
             VALUES (?, ?, 'pending', ?)
-        """, (event_id, module_name, datetime.now(timezone.utc).isoformat()))
+        """, (event_id, module_identifier, datetime.now(timezone.utc).isoformat()))
 
     return cursor.rowcount > 0
 
 
-def update_event_dispatch(event_id: str, module_name: str, status: str, job_id: str | None = None, error: str | None = None) -> None:
+def update_event_dispatch(event_id: str, module_identifier: str, status: str, job_id: str | None = None, error: str | None = None) -> None:
     """Update an event delivery record.
 
     Inputs:
         event_id: Event identifier
-        module_name: Subscriber module name
+        module_identifier: Subscriber module identifier
         status: New delivery status
         job_id: Associated subscriber job ID
         error: Optional delivery error
@@ -576,8 +576,8 @@ def update_event_dispatch(event_id: str, module_name: str, status: str, job_id: 
                 job_id = COALESCE(?, job_id),
                 error = ?,
                 completed_at = ?
-            WHERE event_id = ? AND module_name = ?
-        """, (status, job_id, error, completed_at, event_id, module_name))
+            WHERE event_id = ? AND module_identifier = ?
+        """, (status, job_id, error, completed_at, event_id, module_identifier))
 
 
 def list_pending_event_dispatches() -> list[dict]:
@@ -600,12 +600,12 @@ def list_pending_event_dispatches() -> list[dict]:
     return [dict(row) for row in rows]
 
 
-def get_event_dispatch(event_id: str, module_name: str) -> dict | None:
+def get_event_dispatch(event_id: str, module_identifier: str) -> dict | None:
     """Retrieve an event delivery record.
 
     Inputs:
         event_id: Event identifier
-        module_name: Subscriber module name
+        module_identifier: Subscriber module identifier
 
     Returns:
         dict | None: Delivery record, or None if not found
@@ -614,19 +614,19 @@ def get_event_dispatch(event_id: str, module_name: str) -> dict | None:
         row = connection.execute("""
             SELECT *
             FROM event_dispatches
-            WHERE event_id = ? AND module_name = ?
-        """, (event_id, module_name)).fetchone()
+            WHERE event_id = ? AND module_identifier = ?
+        """, (event_id, module_identifier)).fetchone()
 
     return dict(row) if row else None
 
 
-def save_event_job(task: Task, event_id: str, module_name: str, resource_type: str | None = None, resource_key: str | None = None) -> bool:
+def save_event_job(task: Task, event_id: str, module_identifier: str, resource_type: str | None = None, resource_key: str | None = None) -> bool:
     """Atomically save an event-triggered job and its delivery record.
 
     Inputs:
         task: Subscriber job
         event_id: Source event identifier
-        module_name: Subscriber module name
+        module_identifier: Subscriber module identifier
         resource_type: Optional resource type
         resource_key: Optional normalized resource key
 
@@ -636,15 +636,15 @@ def save_event_job(task: Task, event_id: str, module_name: str, resource_type: s
     with get_connection() as connection:
         connection.execute("""
             INSERT OR IGNORE INTO event_dispatches (
-                event_id, module_name, status, created_at
+                event_id, module_identifier, status, created_at
             )
             VALUES (?, ?, 'pending', ?)
-        """, (event_id, module_name, datetime.now(timezone.utc).isoformat()))
+        """, (event_id, module_identifier, datetime.now(timezone.utc).isoformat()))
 
         dispatch = connection.execute("""
             SELECT status FROM event_dispatches
-            WHERE event_id = ? AND module_name = ?
-        """, (event_id, module_name)).fetchone()
+            WHERE event_id = ? AND module_identifier = ?
+        """, (event_id, module_identifier)).fetchone()
 
         if dispatch["status"] != "pending":
             return False
@@ -652,12 +652,12 @@ def save_event_job(task: Task, event_id: str, module_name: str, resource_type: s
         if task.workflow_id and resource_type and resource_key:
             cursor = connection.execute("""
                 INSERT OR IGNORE INTO workflow_resources (
-                    workflow_id, module_name, resource_key, first_seen_at
+                    workflow_id, module_identifier, resource_key, first_seen_at
                 )
                 VALUES (?, ?, ?, ?)
             """, (
                 task.workflow_id,
-                module_name,
+                module_identifier,
                 f"{resource_type}:{resource_key}",
                 datetime.now(timezone.utc).isoformat()
             ))
@@ -668,11 +668,11 @@ def save_event_job(task: Task, event_id: str, module_name: str, resource_type: s
                     SET status = 'completed',
                         error = 'Resource already claimed',
                         completed_at = ?
-                    WHERE event_id = ? AND module_name = ?
+                    WHERE event_id = ? AND module_identifier = ?
                 """, (
                     datetime.now(timezone.utc).isoformat(),
                     event_id,
-                    module_name
+                    module_identifier
                 ))
                 return False
 
@@ -704,7 +704,7 @@ def save_event_job(task: Task, event_id: str, module_name: str, resource_type: s
         connection.execute("""
             UPDATE event_dispatches
             SET status = 'queued', job_id = ?
-            WHERE event_id = ? AND module_name = ?
-        """, (task.job_id, event_id, module_name))
+            WHERE event_id = ? AND module_identifier = ?
+        """, (task.job_id, event_id, module_identifier))
 
     return True
