@@ -41,7 +41,7 @@ async def test_enabled_subscriber():
         name="Enabled subscriber test",
         status="running",
         modules=[
-            WorkflowModule(module_name="Ping", start=True),
+            WorkflowModule(module_name="ping", start=True),
             WorkflowModule(module_name="host_info")
         ]
     )
@@ -51,11 +51,11 @@ async def test_enabled_subscriber():
     await executor.scheduler.start(executor._dispatch)
 
     try:
-        await executor.start("Ping", {}, {"host": "127.0.0.1"}, workflow_id=workflow.workflow_id)
+        await executor.start("ping", {}, {"host": "127.0.0.1"}, workflow_id=workflow.workflow_id)
 
         jobs = await wait_for_jobs(workflow.workflow_id, 2)
 
-        assert {job.module for job in jobs} == {"Ping", "host_info"}
+        assert {job.module for job in jobs} == {"ping", "host_info"}
         assert all(job.status == "completed" for job in jobs)
         assert all(job.workflow_id == workflow.workflow_id for job in jobs)
 
@@ -69,7 +69,7 @@ async def test_disabled_subscriber():
         name="Disabled subscriber test",
         status="running",
         modules=[
-            WorkflowModule(module_name="Ping", start=True),
+            WorkflowModule(module_name="ping", start=True),
             WorkflowModule(module_name="host_info", enabled=False)
         ]
     )
@@ -79,12 +79,12 @@ async def test_disabled_subscriber():
     await executor.scheduler.start(executor._dispatch)
 
     try:
-        await executor.start("Ping", {}, {"host": "127.0.0.1"}, workflow_id=workflow.workflow_id)
+        await executor.start("ping", {}, {"host": "127.0.0.1"}, workflow_id=workflow.workflow_id)
 
         jobs = await wait_for_jobs(workflow.workflow_id, 1)
 
         assert len(jobs) == 1
-        assert jobs[0].module == "Ping"
+        assert jobs[0].module == "ping"
         assert jobs[0].status == "completed"
 
     finally:
@@ -97,7 +97,7 @@ async def test_stopped_workflow():
         name="Stopped workflow test",
         status="stopped",
         modules=[
-            WorkflowModule(module_name="Ping", start=True),
+            WorkflowModule(module_name="ping", start=True),
             WorkflowModule(module_name="host_info")
         ]
     )
@@ -108,7 +108,7 @@ async def test_stopped_workflow():
     event = Event(
         workflow_id=workflow.workflow_id,
         job_id="test-source",
-        source_module="Ping",
+        source_module="ping",
         event_type="host.reachable",
         payload={"address": "127.0.0.1"}
     )
@@ -138,7 +138,7 @@ async def test_duplicate_event():
             event = Event(
                 workflow_id=workflow.workflow_id,
                 job_id="test-source",
-                source_module="Ping",
+                source_module="ping",
                 event_type="host.reachable",
                 resource_type="ip",
                 resource_key="127.0.0.1",

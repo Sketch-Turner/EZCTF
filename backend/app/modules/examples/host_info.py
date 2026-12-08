@@ -18,7 +18,8 @@ class HostInfoOutput(BaseModel):
 
 
 class HostInfo(Module):
-    name = "host_info"
+    name = "Host Info"
+    identifier = "host_info"
     description = "Test module for processing discovered hosts"
     version = "1.0.0"
     event_subscriptions = ["host.reachable"]

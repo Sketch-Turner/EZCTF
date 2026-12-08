@@ -23,7 +23,7 @@ def create_test_job(workflow_id: str, job_id: str | None = None) -> Task:
     return Task(
         job_id=job_id or str(uuid4()),
         workflow_id=workflow_id,
-        module="Ping",
+        module="ping",
         status="queued",
         config={"count": 1},
         inputs={"host": "127.0.0.1"},
@@ -34,7 +34,7 @@ def create_test_job(workflow_id: str, job_id: str | None = None) -> Task:
 def test_event_job_persistence():
     workflow_id = str(uuid4())
     event_id = str(uuid4())
-    module_name = "Ping"
+    module_name = "ping"
     resource_type = "ip"
     resource_key = "127.0.0.1"
 

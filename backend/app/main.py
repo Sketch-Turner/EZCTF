@@ -24,7 +24,7 @@ app = FastAPI(title="EZCTF API", lifespan=lifespan)
 
 
 class ExecuteRequest(BaseModel):
-    module: str
+    module_identifier: str
     config: dict = Field(default_factory=dict)
     inputs: dict = Field(default_factory=dict)
 
@@ -43,13 +43,13 @@ class WorkflowStartRequest(BaseModel):
 
 
 def validate_workflow_modules(modules: list[WorkflowModule]) -> None:
-    """Validate workflow module names and configurations.
+    """Validate workflow module identifiers, subscriptions, and configurations.
 
     Inputs:
         modules: Workflow module configurations
     """
     for item in modules:
-        module = registry.get(item.module_name)
+        module = registry.create(item.module_identifier, item.subscriptions)
         module.config_schema.model_validate(item.config)
 
 
@@ -66,7 +66,7 @@ async def get_modules():
 @app.post("/api/execute", status_code=202)
 async def execute_module(request: ExecuteRequest):
     try:
-        job = await executor.start(request.module, request.config, request.inputs)
+        job = await executor.start(request.module_identifier, request.config, request.inputs)
         return job.model_dump(mode="json")
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
@@ -75,8 +75,8 @@ async def execute_module(request: ExecuteRequest):
 
 
 @app.get("/api/jobs")
-async def api_list_jobs(status: str | None = None, module: str | None = None, limit: int = Query(default=100, ge=1, le=1000), offset: int = Query(default=0, ge=0)):
-    return list_jobs(status=status, module=module, limit=limit, offset=offset)
+async def api_list_jobs(status: str | None = None, module_identifier: str | None = None, limit: int = Query(default=100, ge=1, le=1000), offset: int = Query(default=0, ge=0)):
+    return list_jobs(status=status, module=module_identifier, limit=limit, offset=offset)
 
 
 @app.get("/api/jobs/{job_id}")
@@ -171,6 +171,7 @@ async def update_workflow(workflow_id: str, request: WorkflowRequest):
         workflow.description = request.description
         workflow.modules = request.modules
         workflow.max_jobs = request.max_jobs
+        workflow.max_concurrent_jobs = request.max_concurrent_jobs
         workflow.updated_at = datetime.now(timezone.utc)
         workflow.max_event_depth=request.max_event_depth
 
@@ -193,7 +194,7 @@ async def start_workflow(workflow_id: str, request: WorkflowStartRequest):
         raise HTTPException(status_code=409, detail="Workflow is already running")
 
     entry_modules = {
-        item.module_name: item
+        item.module_identifier: item
         for item in workflow.modules
         if item.enabled and item.start
     }
@@ -204,29 +205,36 @@ async def start_workflow(workflow_id: str, request: WorkflowStartRequest):
     if unknown := request.inputs.keys() - entry_modules.keys():
         raise HTTPException(status_code=422, detail=f"Inputs supplied for non-entry modules: {sorted(unknown)}")
 
-    jobs = []
+    modules = {}
 
-    # Validate all inputs before starting any jobs.
-    for module_name, item in entry_modules.items():
-        module = registry.get(module_name)
-
+    # Validate all modules before starting any jobs.
+    for identifier, item in entry_modules.items():
         try:
+            module = registry.create(identifier, item.subscriptions)
             module.config_schema.model_validate(item.config)
-            module.input_schema.model_validate(request.inputs.get(module_name, {}))
+            module.input_schema.model_validate(request.inputs.get(identifier, {}))
+            modules[identifier] = module
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=f"Module not found: {exc}")
         except ValidationError as exc:
-            raise HTTPException(status_code=422, detail=exc.errors()) from exc
+            raise HTTPException(status_code=422, detail=exc.errors(include_context=False))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
 
     workflow.status = "running"
     workflow.updated_at = datetime.now(timezone.utc)
     save_workflow(workflow)
 
+    jobs = []
+
     try:
-        for module_name, item in entry_modules.items():
+        for identifier, item in entry_modules.items():
             job = await executor.start(
-                module_name,
+                identifier,
                 item.config,
-                request.inputs.get(module_name, {}),
-                workflow_id=workflow_id
+                request.inputs.get(identifier, {}),
+                workflow_id=workflow_id,
+                subscriptions=item.subscriptions
             )
             jobs.append(job)
     except Exception:

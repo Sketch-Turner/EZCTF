@@ -5,7 +5,6 @@ from pydantic import ValidationError
 from app.database import save_event, save_log, get_workflow, create_event_dispatch, update_event_dispatch
 from app.models.event import Event
 from app.modules.registry import ModuleRegistry
-from app.models.resource import WorkflowResource
 
 if TYPE_CHECKING:
     from app.engine.executor import Executor
@@ -28,6 +27,26 @@ class EventDispatcher:
         save_event(event)
         await self.dispatch(event)
 
+    def _matches_subscription(self, subscription: str, event_type: str) -> bool:
+        """Check whether a subscription matches an event type.
+
+        Inputs:
+            subscription: Selected event subscription
+            event_type: Fully qualified published event type
+
+        Returns:
+            bool: Whether the subscription matches
+        """
+        subscription_parts = subscription.split(".")
+        event_parts = event_type.split(".")
+
+        if len(subscription_parts) != len(event_parts):
+            return False
+
+        return (
+            subscription_parts[0] == "*" or subscription_parts[0] == event_parts[0]
+        ) and subscription_parts[1:] == event_parts[1:]
+
     async def dispatch(self, event: Event) -> None:
         """Schedule jobs for modules subscribed to an event type.
 
@@ -37,31 +56,32 @@ class EventDispatcher:
         Returns:
             None
         """
+        if not event.workflow_id:
+            return
+
+        workflow = get_workflow(event.workflow_id)
+
+        if not workflow or workflow.status != "running":
+            return
+
         next_depth = event.event_depth + 1
 
-        if event.workflow_id:
-            workflow = get_workflow(event.workflow_id)
+        if next_depth > workflow.max_event_depth:
+            return
 
-            if not workflow or workflow.status != "running":
-                return
+        subscribers = []
 
-            if next_depth > workflow.max_event_depth:
-                return
+        for item in workflow.modules:
+            if not item.enabled:
+                continue
 
-            subscribers = [
-                (self.registry.get(item.module_name), item.config)
-                for item in workflow.modules
-                if item.enabled
-                and event.event_type in self.registry.get(item.module_name).event_subscriptions
-            ]
-        else:
-            subscribers = [
-                (module, {})
-                for module in self.registry.subscribers(event.event_type)
-            ]
+            module = self.registry.create(item.module_identifier, item.subscriptions)
+
+            if any(self._matches_subscription(subscription, event.event_type) for subscription in module.subscriptions):
+                subscribers.append((module, item.config))
 
         for module, config in subscribers:
-            if not create_event_dispatch(event.event_id, module.name):
+            if not create_event_dispatch(event.event_id, module.identifier):
                 continue
 
             try:
@@ -69,33 +89,24 @@ class EventDispatcher:
                 module.config_schema.model_validate(config)
 
                 job = await self.executor.start(
-                    module.name,
+                    module.identifier,
                     config,
                     event.payload,
                     workflow_id=event.workflow_id,
                     event_depth=next_depth,
                     event_id=event.event_id,
                     resource_type=event.resource_type,
-                    resource_key=event.resource_key
+                    resource_key=event.resource_key,
+                    subscriptions=module.subscriptions
                 )
 
                 if job:
                     save_log(job.job_id, f"Event received: {event.event_type} ({event.event_id})")
 
-            except ValidationError as exc:
-                update_event_dispatch(
-                    event.event_id,
-                    module.name,
-                    "failed",
-                    error=str(exc)
-                )
+            except (ValidationError, ValueError) as exc:
+                update_event_dispatch(event.event_id, module.identifier, "failed", error=str(exc))
                 print(f"Module {module.name} rejected event: {exc}")
 
             except Exception as exc:
-                update_event_dispatch(
-                    event.event_id,
-                    module.name,
-                    "failed",
-                    error=str(exc)
-                )
+                update_event_dispatch(event.event_id, module.identifier, "failed", error=str(exc))
                 print(f"Failed to dispatch event to {module.name}: {exc}")

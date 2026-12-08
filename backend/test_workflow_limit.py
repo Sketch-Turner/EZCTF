@@ -13,7 +13,7 @@ async def test_workflow_job_limit():
         name="Job Limit Test",
         max_jobs=1,
         modules=[
-            WorkflowModule(module_name="Ping", start=True)
+            WorkflowModule(module_name="ping", start=True)
         ]
     )
     save_workflow(workflow)
@@ -22,7 +22,7 @@ async def test_workflow_job_limit():
 
     try:
         job = await executor.start(
-            "Ping",
+            "ping",
             {"count": 1},
             {"host": "127.0.0.1"},
             workflow_id=workflow.workflow_id
@@ -33,7 +33,7 @@ async def test_workflow_job_limit():
 
         try:
             await executor.start(
-                "Ping",
+                "ping",
                 {"count": 1},
                 {"host": "127.0.0.1"},
                 workflow_id=workflow.workflow_id

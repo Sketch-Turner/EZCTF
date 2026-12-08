@@ -24,23 +24,25 @@ class Executor:
         self.dispatcher = EventDispatcher(registry, self)
         self._workflow_locks = {}
 
-    async def start(self, module_name: str, config: dict, inputs: dict, workflow_id: str | None = None, event_depth: int = 0, event_id: str | None = None, resource_type: str | None = None, resource_key: str | None = None) -> Task | None:
+
+    async def start(self, module_identifier: str, config: dict, inputs: dict, workflow_id: str | None = None, event_depth: int = 0, event_id: str | None = None, resource_type: str | None = None, resource_key: str | None = None, subscriptions: list[str] | None = None) -> Task | None:
         """Validate and queue a module job.
 
         Inputs:
-            module_name: Registered module name
+            module_identifier: Registered module identifier
             config: Module configuration
             inputs: Module input data
             workflow_id: Optional workflow identifier
             event_depth: Event tree depth
-            event_id: Event id
-            resource_type: Resource type
-            resource_key: Resource key value
+            event_id: Optional source event identifier
+            resource_type: Optional resource type
+            resource_key: Optional resource key
+            subscriptions: Selected event subscriptions
 
         Returns:
-            Task: Newly created job
+            Task | None: Newly created job, or None if already delivered
         """
-        module = self.registry.get(module_name)
+        module = self.registry.create(module_identifier, subscriptions)
         validated_config = module.config_schema.model_validate(config)
         validated_inputs = module.input_schema.model_validate(inputs)
 
@@ -56,16 +58,16 @@ class Executor:
                 if count_jobs(workflow_id) >= workflow.max_jobs:
                     raise ValueError(f"Workflow job limit reached: {workflow.max_jobs}")
 
-                return await self._create_job(module_name=module_name, module=module, config=validated_config, inputs=validated_inputs, workflow_id=workflow_id, event_depth=event_depth, event_id=event_id, resource_type=resource_type, resource_key=resource_key)
+                return await self._create_job(module_identifier, module, validated_config, validated_inputs, workflow_id, event_depth, event_id, resource_type, resource_key)
 
-        return await self._create_job(module_name=module_name, module=module, config=validated_config, inputs=validated_inputs, workflow_id=workflow_id, event_depth=event_depth, event_id=event_id, resource_type=resource_type, resource_key=resource_key)
+        return await self._create_job(module_identifier, module, validated_config, validated_inputs, workflow_id, event_depth, event_id, resource_type, resource_key)
 
 
-    async def _create_job(self, module_name: str, module: Module, config: BaseModel, inputs: BaseModel, workflow_id: str | None = None, event_depth: int = 0, event_id: str | None = None, resource_type: str | None = None, resource_key: str | None = None) -> Task | None:
+    async def _create_job(self, module_identifier: str, module: Module, config: BaseModel, inputs: BaseModel, workflow_id: str | None = None, event_depth: int = 0, event_id: str | None = None, resource_type: str | None = None, resource_key: str | None = None) -> Task | None:
         """Create, persist, and queue a job.
 
         Inputs:
-            module_name: Registered module name
+            module_identifier: Registered module name
             module: Module instance
             config: Validated module configuration
             inputs: Validated module inputs
@@ -80,7 +82,7 @@ class Executor:
         """
         job = Task(
             job_id=str(uuid4()),
-            module=module_name,
+            module=module_identifier,
             workflow_id=workflow_id,
             status="queued",
             config=config.model_dump(mode="json"),
@@ -90,7 +92,7 @@ class Executor:
         )
 
         if event_id:
-            saved = save_event_job(job, event_id, module_name, resource_type, resource_key)
+            saved = save_event_job(job, event_id, module_identifier, resource_type, resource_key)
 
             if not saved:
                 return None
@@ -163,7 +165,7 @@ class Executor:
         context = JobContext(
             job_id=job.job_id,
             workflow_id=job.workflow_id,
-            module_name=job.module,
+            module_identifier=job.module,
             log_callback=log_callback,
             progress_callback=progress_callback,
             output_callback=output_callback,
@@ -280,7 +282,7 @@ class Executor:
         """
         for job in list_jobs(status="queued", limit=-1):
             try:
-                module = self.registry.get(job.module)
+                module = self.registry.create(job.module)
                 config = module.config_schema.model_validate(job.config)
                 inputs = module.input_schema.model_validate(job.inputs)
 

@@ -6,10 +6,11 @@ from pydantic import BaseModel, Field
 
 
 class WorkflowModule(BaseModel):
-    module_name: str
+    module_identifier: str
     enabled: bool = True
     start: bool = False
     config: dict = Field(default_factory=dict)
+    subscriptions: list[str] = Field(default_factory=list)
 
 
 class Workflow(BaseModel):

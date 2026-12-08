@@ -17,7 +17,7 @@ def test_job_config_input_persistence():
     """
     job = Task(
         job_id=str(uuid4()),
-        module="Ping",
+        module="ping",
         status="queued",
         config={"count": 5, "timeout": 3.0},
         inputs={"host": "192.168.1.10"},

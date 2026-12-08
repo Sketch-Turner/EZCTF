@@ -15,7 +15,7 @@ async def test_workflow_job_association():
         status="running",
         name="Workflow Job Test",
         modules=[
-            WorkflowModule(module_name="Ping", start=True),
+            WorkflowModule(module_name="ping", start=True),
             WorkflowModule(module_name="host_info")
         ]
     )
@@ -25,7 +25,7 @@ async def test_workflow_job_association():
 
     await executor.scheduler.start(executor._dispatch)
     job = await executor.start(
-        "Ping",
+        "ping",
         {"count": 1},
         {"host": "127.0.0.11"},
         workflow_id=workflow_id

@@ -24,8 +24,11 @@ class PingOutput(BaseModel):
 
 class Ping(Module):
     name = "Ping"
+    identifier = "ping"
     description = "Send ICMP echo requests to a host."
     version = "1.0.0"
+
+    event_publications = ["host.reachable"]
 
     config_schema = PingConfig
     input_schema = PingInput

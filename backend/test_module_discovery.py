@@ -129,7 +129,7 @@ def test_import_failure():
 def test_global_registry():
     from app.modules.registry import registry
 
-    assert registry.get("Ping").name == "Ping"
+    assert registry.get("ping").identifier == "ping"
     assert registry.list()
 
     print("Global registry test passed")

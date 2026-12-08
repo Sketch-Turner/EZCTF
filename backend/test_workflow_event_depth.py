@@ -28,7 +28,7 @@ async def test_workflow_event_depth():
         event = Event(
             workflow_id=workflow.workflow_id,
             job_id=str(uuid4()),
-            source_module="Ping",
+            source_module="ping",
             event_type="host.reachable",
             payload={"address": "127.0.0.1"},
             event_depth=0

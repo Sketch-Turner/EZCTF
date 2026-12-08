@@ -1,6 +1,8 @@
+
 import importlib
 import inspect
 import pkgutil
+import re
 
 from pydantic import BaseModel
 
@@ -9,22 +11,24 @@ from app.modules.base import Module
 
 class ModuleRegistry:
     def __init__(self):
-        self._modules: dict[str, Module] = {}
+        self._modules: dict[str, type[Module]] = {}
 
-    def register(self, module: Module) -> None:
-        """Register a module.
+    def register(self, module_class: type[Module]) -> None:
+        """Register a module class.
 
         Inputs:
-            module: Module instance
+            module_class: Module implementation class
 
         Returns:
             None
         """
-        self._validate(module)
-        if module.name in self._modules:
-            raise ValueError(f"Module already registered: {module.name}")
+        self._validate(module_class)
 
-        self._modules[module.name] = module
+        identifier = module_class.identifier
+        if identifier in self._modules:
+            raise ValueError(f"Module already registered: {identifier}")
+
+        self._modules[identifier] = module_class
 
     def discover(self, package_name: str = "app.modules") -> None:
         """Discover and register concrete Module subclasses.
@@ -47,47 +51,70 @@ class ModuleRegistry:
                     and candidate.__module__ == imported.__name__
                     and not inspect.isabstract(candidate)
                 ):
-                    self.register(candidate())
+                    self.register(candidate)
 
-    def _validate(self, module: Module) -> None:
+    def _validate(self, module_class: type[Module]) -> None:
         """Validate a module implementation.
 
         Inputs:
-            module: Module instance
+            module_class: Module implementation class
 
         Returns:
             None
         """
-        for attribute in ("name", "description", "version"):
-            value = getattr(module, attribute, None)
+        for attribute in ("name", "identifier", "description", "version"):
+            value = getattr(module_class, attribute, None)
             if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"Invalid module {type(module).__name__}: missing or invalid {attribute}")
+                raise ValueError(f"Invalid module {module_class.__name__}: missing or invalid {attribute}")
+
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", module_class.identifier):
+            raise ValueError(f"Invalid module identifier: {module_class.identifier}")
 
         for attribute in ("config_schema", "input_schema", "output_schema"):
-            schema = getattr(module, attribute, None)
+            schema = getattr(module_class, attribute, None)
             if not isinstance(schema, type) or not issubclass(schema, BaseModel):
-                raise ValueError(f"Invalid module {module.name}: {attribute} must be a Pydantic model")
+                raise ValueError(f"Invalid module {module_class.name}: {attribute} must be a Pydantic model")
 
-        subscriptions = getattr(module, "event_subscriptions", None)
-        if not isinstance(subscriptions, list) or not all(isinstance(event, str) for event in subscriptions):
-            raise ValueError(f"Invalid module {module.name}: event_subscriptions must be a list of strings")
+        for attribute in ("event_subscriptions", "event_publications"):
+            events = getattr(module_class, attribute, None)
+            if not isinstance(events, list) or not all(isinstance(event, str) and event.strip() for event in events):
+                raise ValueError(f"Invalid module {module_class.name}: {attribute} must be a list of strings")
 
-    def get(self, name: str) -> Module:
-        """Get a registered module.
+        for event in module_class.event_publications:
+            if not event.startswith(f"{module_class.identifier}."):
+                raise ValueError(f"Invalid published event for {module_class.name}: {event}")
+
+    def get(self, identifier: str) -> type[Module]:
+        """Get a registered module class.
 
         Inputs:
-            name: Module name
+            identifier: Module identifier
 
         Returns:
-            Module: Registered module
+            type[Module]: Registered module class
         """
-        if name not in self._modules:
-            raise KeyError(f"Unknown module: {name}")
+        if identifier not in self._modules:
+            raise KeyError(f"Unknown module: {identifier}")
 
-        return self._modules[name]
+        return self._modules[identifier]
+
+    def create(self, identifier: str, subscriptions: list[str] | None = None) -> Module:
+        """Create a configured module instance.
+
+        Inputs:
+            identifier: Module identifier
+            subscriptions: Selected event subscriptions
+
+        Returns:
+            Module: Configured module instance
+        """
+        return self.get(identifier)(subscriptions=subscriptions)
 
     def list(self) -> list[dict]:
         """List registered modules and their schemas.
+
+        Inputs:
+            None
 
         Returns:
             list[dict]: Module metadata
@@ -95,28 +122,16 @@ class ModuleRegistry:
         return [
             {
                 "name": module.name,
+                "identifier": module.identifier,
                 "description": module.description,
                 "version": module.version,
                 "event_subscriptions": module.event_subscriptions,
+                "event_publications": module.event_publications,
                 "config_schema": module.config_schema.model_json_schema(),
                 "input_schema": module.input_schema.model_json_schema(),
                 "output_schema": module.output_schema.model_json_schema()
             }
             for module in self._modules.values()
-        ]
-
-    def subscribers(self, event_type: str) -> list[Module]:
-        """Find modules subscribed to an event type.
-
-        Inputs:
-            event_type: Event type identifier
-
-        Returns:
-            list[Module]: Subscribed modules
-        """
-        return [
-            module for module in self._modules.values()
-            if event_type in module.event_subscriptions
         ]
 
 

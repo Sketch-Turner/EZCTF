@@ -63,7 +63,7 @@ async def test_executor_workflow_concurrency():
         name="Executor Concurrency Test",
         status="running",
         max_concurrent_jobs=1,
-        modules=[WorkflowModule(module_name=module.name)]
+        modules=[WorkflowModule(module_name=module.identifier)]
     )
     save_workflow(workflow)
 
@@ -71,7 +71,7 @@ async def test_executor_workflow_concurrency():
 
     try:
         jobs = [
-            await executor.start(module.name, {}, {}, workflow_id=workflow.workflow_id)
+            await executor.start(module.identifier, {}, {}, workflow_id=workflow.workflow_id)
             for _ in range(3)
         ]
 
