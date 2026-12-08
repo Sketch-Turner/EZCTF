@@ -165,7 +165,6 @@ class Executor:
         context = JobContext(
             job_id=job.job_id,
             workflow_id=job.workflow_id,
-            module_identifier=job.module,
             log_callback=log_callback,
             progress_callback=progress_callback,
             output_callback=output_callback,
