@@ -110,7 +110,7 @@ identifier = "dns_enumeration"
 
 Identifiers must be lowercase and match the pattern `r"[a-z][a-z0-9_]*"`: they begin with a letter and contain only lowercase letters, digits, and underscores.
 
-For example, a module may have `name = "Host Information"` and `identifier = "host_info"`. Use the identifier—not the display name—when referring to a module in code, API requests, workflow configuration, jobs, and event namespaces.
+For example, a module may have `name = "Host Information"` and `identifier = "host_info"`. Use the identifier when referring to a module in code, API requests, workflow configuration, jobs, and event namespaces.
 
 Identifiers must be unique within the registry.
 
@@ -575,7 +575,7 @@ A module publishes an event when it discovers something that may be useful to ot
 
 ## 7.1 Module event declarations
 
-Modules declare the event suffixes they can consume through `event_subscriptions`, and the fully qualified event types they can publish through `event_publications`.
+Modules declare the event suffixes they can consume through `event_subscriptions`, and the event types they can publish through `event_publications`.
 
 ```python
 class PingModule(Module):
