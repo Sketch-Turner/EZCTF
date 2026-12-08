@@ -80,10 +80,6 @@ class ModuleRegistry:
             if not isinstance(events, list) or not all(isinstance(event, str) and event.strip() for event in events):
                 raise ValueError(f"Invalid module {module_class.name}: {attribute} must be a list of strings")
 
-        for event in module_class.event_publications:
-            if not event.startswith(f"{module_class.identifier}."):
-                raise ValueError(f"Invalid published event for {module_class.name}: {event}")
-
     def get(self, identifier: str) -> type[Module]:
         """Get a registered module class.
 
