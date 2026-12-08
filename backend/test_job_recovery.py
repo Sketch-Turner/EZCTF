@@ -29,16 +29,18 @@ class RecoveryTestModule(Module):
     identifier = "recovery_test"
     description = "Module for testing job recovery"
     version = "1.0.0"
+    event_subscriptions = ["host.reachable"]
     config_schema = TestConfig
     input_schema = TestInput
     output_schema = TestOutput
 
     async def execute(self, context: JobContext, config: TestConfig, inputs: TestInput) -> TestOutput:
+        assert self.subscriptions == ["ping.host.reachable"]
         return TestOutput(success=True)
 
 
 async def test_job_recovery():
-    """Test recovery and execution of a queued job.
+    """Test recovery and execution of a queued job with persisted subscriptions.
 
     Inputs:
         None
@@ -57,6 +59,7 @@ async def test_job_recovery():
         status="queued",
         config={},
         inputs={},
+        subscriptions=["ping.host.reachable"],
         created_at=datetime.now(timezone.utc)
     )
 
@@ -74,6 +77,7 @@ async def test_job_recovery():
     assert recovered.status == "completed"
     assert recovered.output == {"success": True}
     assert recovered.error is None
+    assert recovered.subscriptions == ["ping.host.reachable"]
 
     print("Job recovery test passed")
 
