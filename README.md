@@ -62,48 +62,57 @@ All modules should follow these principles:
 
 Every module must inherit from the project's `Module` base class.
 
-The base class defines the interface:
+The base class defines the module metadata, event declarations, schemas, and asynchronous execution interface:
 
 ```python
 class Module(ABC):
     name: str
+    identifier: str
     description: str
     version: str
+
     event_subscriptions: list[str] = []
+    event_publications: list[str] = []
 
     config_schema: type[BaseModel]
     input_schema: type[BaseModel]
     output_schema: type[BaseModel]
 
+    def __init__(self, subscriptions: list[str] | None = None):
+        ...
+
     @abstractmethod
-    async def execute(
-        self,
-        context: JobContext,
-        config: BaseModel,
-        inputs: BaseModel
-    ) -> BaseModel:
+    async def execute(self, context: JobContext, config: BaseModel, inputs: BaseModel) -> BaseModel:
         ...
 ```
 
-Every implementation must provide the required metadata, schemas, and execution method.
+Every implementation must provide the required metadata, schemas, and execution method. The registry stores module classes; workflow-specific instances are created with their selected subscriptions.
 
 ## 2.1 Required metadata
 
 ### `name`
 
-The module's registered name.
+The human-readable display name of the module.
 
 ```python
 name = "DNS Enumeration"
 ```
 
-The name is used by the registry and execution engine to identify the module.
+Use a descriptive name suitable for display in the frontend. The name is not the module's lookup key.
 
-**Module names are case-sensitive.** The name supplied when creating a job must match the registered name exactly.
+### `identifier`
 
-For example, a module registered as `"Ping"` should be referenced as `"Ping"`, not `"ping"`.
+The unique machine-readable identifier used by the registry, execution engine, workflows, and event system.
 
-Use descriptive names that identify the module's functionality.
+```python
+identifier = "dns_enumeration"
+```
+
+Identifiers must be lowercase and match the pattern `r"[a-z][a-z0-9_]*"`: they begin with a letter and contain only lowercase letters, digits, and underscores.
+
+For example, a module may have `name = "Host Information"` and `identifier = "host_info"`. Use the identifier—not the display name—when referring to a module in code, API requests, workflow configuration, jobs, and event namespaces.
+
+Identifiers must be unique within the registry.
 
 ### `description`
 
@@ -562,45 +571,59 @@ Using the shared process manager keeps process execution integrated with the eng
 
 The event system allows modules to communicate without directly depending on one another.
 
-A module publishes an event when it discovers something that may be useful to other modules.
+A module publishes an event when it discovers something that may be useful to other modules. The dispatcher matches the event against the subscriptions selected in the workflow and creates subscriber jobs.
 
-The dispatcher identifies subscribers and creates jobs for them.
+## 7.1 Module event declarations
 
-## 7.1 Event subscriptions
-
-Modules declare the event types they consume through `event_subscriptions`.
-
-Example:
+Modules declare the event suffixes they can consume through `event_subscriptions`, and the fully qualified event types they can publish through `event_publications`.
 
 ```python
-event_subscriptions = ["host.reachable"]
+class PingModule(Module):
+    name = "Ping"
+    identifier = "ping"
+
+    event_subscriptions = []
+    event_publications = ["host.reachable"]
 ```
 
-A module may subscribe to multiple event types:
+A subscriber declares the event suffix it understands:
 
 ```python
-event_subscriptions = [
-    "host.reachable",
-    "host.discovered"
-]
+class HostInfoModule(Module):
+    name = "Host Information"
+    identifier = "host_info"
+
+    event_subscriptions = ["host.reachable"]
+    event_publications = []
 ```
 
-The event type is an identifier. Publishers and subscribers must use the same exact string.
+`event_subscriptions` contains unqualified suffixes supported by the module. It describes the module's capabilities; it does not select a publisher.
 
-Use descriptive, consistent event names.
+`event_publications` contains unqualified suffixes supported by the module. It describes the module's capabilities; it does not designate subscribers.
 
-Examples:
+## 7.2 Workflow-specific subscriptions
 
-- `host.discovered`
-- `host.reachable`
-- `service.discovered`
-- `http.discovered`
-- `dns.record.discovered`
-- `vulnerability.discovered`
+A workflow selects which published event types should trigger each module. These subscriptions are supplied when the module instance is created, separately from its class-level `event_subscriptions`.
 
-A module should subscribe only to events it knows how to process.
+A workflow subscription uses a fully qualified event type:
 
-## 7.2 Publishing events
+```python
+subscriptions = ["ping.host.reachable"]
+```
+
+The publisher can also be a wildcard:
+
+```python
+subscriptions = ["*.host.reachable"]
+```
+
+The wildcard matches that event suffix from any publisher. The suffix must still be one of the module's declared `event_subscriptions`.
+
+For example, `HostInfoModule` declares `["host.reachable"]`, while a particular workflow may configure it with `["ping.host.reachable"]`. Another workflow could configure the same module class with `["*.host.reachable"]`.
+
+The module base class validates the instance's selected subscriptions against its declared event suffixes. Duplicate or malformed subscriptions are invalid.
+
+## 7.3 Publishing events
 
 Use the job context:
 
@@ -611,17 +634,15 @@ await context.publish_event(
 )
 ```
 
+Modules publish the unqualified event suffix. The job context associates the event with the publishing module's **identifier**, and the event dispatcher qualifies it as `<module_identifier>.<event_suffix>` before persistence and dispatch. Do not include the module identifier in the string passed to `publish_event()`.
+
 The event includes information about its source job and module, as well as its workflow association and event depth.
 
-The payload should contain the data required by the receiving module's `input_schema`.
+The payload should contain the data required by the receiving module's `input_schema`. Keep event payloads structured and focused.
 
-Keep event payloads structured and focused.
+## 7.4 Event payloads become subscriber inputs
 
-Do not publish large, unrelated output objects when a smaller discovery payload is sufficient.
-
-## 7.3 Event payloads become subscriber inputs
-
-When the dispatcher processes an event, it validates the event payload against each subscriber's `input_schema`.
+When the dispatcher processes an event, it validates the event payload against each matching subscriber's `input_schema`.
 
 For example, a publisher may emit:
 
@@ -639,28 +660,20 @@ class HostInfoInput(BaseModel):
     address: str
 ```
 
-The payload can then be passed to the subscriber as its job inputs.
+The payload is passed to the subscriber as its job inputs.
 
-This is an important contract: **the publisher's event payload must satisfy the input schema of the intended subscriber.**
+**The publisher's event payload must satisfy the input schema of the intended subscriber.** If a subscriber requires fields that the event does not provide, validation fails and that subscriber job is not created successfully.
 
-If a subscriber requires fields that the event does not provide, input validation will fail and the subscriber job will not be created successfully.
+## 7.5 Event configuration is separate from event inputs
 
-When designing a new event, consider the data requirements of its intended subscribers.
-
-## 7.4 Event configuration is separate from event inputs
-
-An event supplies the subscriber's inputs.
-
-It does not replace the subscriber's configuration.
+An event supplies the subscriber's inputs. It does not replace the subscriber's configuration.
 
 For example:
 
 - Event input: the hostname to inspect.
 - Subscriber configuration: timeout, scan options, and concurrency settings.
 
-This preserves the distinction between data being processed and the behavior used to process it.
-
-## 7.5 Resource identity and deduplication
+## 7.6 Resource identity and deduplication
 
 Events may include resource identity:
 
@@ -673,9 +686,7 @@ await context.publish_event(
 )
 ```
 
-`resource_type` and `resource_key` must be supplied together.
-
-They identify the discovered resource for workflow-level deduplication.
+`resource_type` and `resource_key` must be supplied together. They identify the discovered resource for workflow-level deduplication.
 
 Examples:
 
@@ -686,81 +697,69 @@ Examples:
 | `service` | `192.0.2.10:443` |
 | `url` | `https://example.com/admin` |
 
-Choose stable resource keys that identify the underlying resource rather than the event that discovered it.
+Choose stable resource keys that identify the underlying resource rather than the event that discovered it. Resource identity is normalized by the engine's resource functionality. Do not implement a separate resource-claiming or deduplication mechanism inside a module.
 
-Resource identity should be normalized using the project's resource normalization functionality.
+## 7.7 Event depth and dispatch tracking
 
-Do not implement a separate resource-claiming or deduplication mechanism inside a module.
+Events carry an `event_depth` value. When an event triggers another module, the resulting job receives an incremented depth. The workflow enforces its configured maximum event depth to prevent unbounded chains of event-triggered execution.
 
-The execution and persistence layers handle deduplication when creating event-driven jobs.
+The engine also tracks event dispatches so that delivery and event-driven job creation can be coordinated with persistence and deduplication. Modules should not manually modify event depth, track dispatch state, or implement their own recursion counters. Publish events through the job context and let the engine manage these concerns.
 
-## 7.6 Event depth
-
-Events carry an `event_depth` value.
-
-When an event triggers another module, the resulting job receives an incremented depth.
-
-The workflow enforces its configured maximum event depth.
-
-This prevents unbounded chains of event-triggered execution.
-
-Modules should not manually modify event depth or implement their own recursion counters. Publish events through the job context and allow the engine to manage depth.
-
-## 7.7 Event-driven design example
+## 7.8 Event-driven design example
 
 Consider a workflow that discovers and inspects hosts:
 
 1. DNS Enumeration discovers an IP address.
-2. DNS Enumeration publishes `host.discovered`.
-3. A host discovery subscriber receives the address.
+2. DNS Enumeration publishes `host.discovered`; the dispatcher identifies it as `dns_enumeration.host.discovered`.
+3. A host discovery subscriber configured for that event receives the address.
 4. The subscriber publishes `host.reachable` if the host responds.
-5. Host Information subscribes to `host.reachable`.
-6. Host Information creates a job to gather information about the host.
-7. Other subscribers may react to the same event independently.
+5. The dispatcher identifies the event as `<subscriber_identifier>.host.reachable`.
+6. Host Information, configured to subscribe to the matching fully qualified event (or a matching wildcard), receives the host address.
+7. Other matching subscribers may react to the same event independently.
 
-Each module remains independent. The workflow's enabled modules and subscriptions determine which operations are triggered.
+Each module remains independent. The workflow's enabled modules and per-instance subscriptions determine which operations are triggered.
 
 ---
 
 # 8. Workflow Compatibility
 
-Modules should be designed to work in both standalone jobs and workflows.
+Modules should be designed to work in both standalone jobs and workflows. The registry identifies module implementations by `identifier`; the human-readable `name` is for display.
 
 ## 8.1 Standalone execution
 
-A module can be started manually with its registered name, configuration, and inputs.
-
-For example:
+A module can be started manually with its identifier, configuration, and inputs.
 
 ```python
 job = await executor.start(
-    module_name="Ping",
+    module_identifier="ping",
     config={"count": 2, "timeout": 2},
     inputs={"host": "127.0.0.1"}
 )
 ```
 
-The scheduler must be running before jobs can be executed.
+Manual job inputs remain separate from configuration. The scheduler must be running before jobs can execute.
 
-The execution engine validates configuration and inputs against the registered module's schemas.
+## 8.2 Workflow module configuration
 
-## 8.2 Workflow execution
+A workflow selects module implementations by `module_identifier`. Each workflow module entry can specify whether it is enabled, whether it starts work independently, its configuration, and its event subscriptions.
 
-A workflow specifies which modules are enabled and how they are configured.
+Conceptually, a workflow module entry has this shape:
 
-A module can participate in a workflow by:
+```python
+WorkflowModule(
+    module_identifier="host_info",
+    enabled=True,
+    start=False,
+    config={},
+    subscriptions=["ping.host.reachable"]
+)
+```
 
-- Being enabled in the workflow.
-- Being selected as a workflow entry point, when appropriate.
-- Subscribing to events published by other modules.
-
-A workflow entry point initiates work independently.
-
-A subscriber module generally receives its inputs from an event.
+The `subscriptions` list is workflow-specific. It is passed to the module instance when the registry creates that instance. The same module class can therefore be used in different workflows with different subscription selections.
 
 ## 8.3 Entry points
 
-An entry-point module is one that can initiate work without waiting for another module to publish an event.
+An entry-point module is one that can initiate work without waiting for another module to publish an event. The workflow marks such a module with `start=True`.
 
 Examples include:
 
@@ -769,15 +768,13 @@ Examples include:
 - A module that imports a target list.
 - A module that performs an initial network discovery operation.
 
-A module that requires an upstream discovery should generally not be configured as an entry point unless it also supports independent execution.
+A module that requires upstream discovery should generally not be configured as an entry point unless it also supports independent execution.
 
 ## 8.4 Avoid workflow-specific assumptions
 
-A module should not require a workflow ID to function.
+A module should not require a workflow ID to function. It should operate using its supplied inputs, configuration, and job context.
 
-It should operate using its supplied inputs, configuration, and job context.
-
-The engine handles workflow association, event dispatch, concurrency, and resource deduplication.
+The engine handles workflow association, event dispatch, concurrency, event depth, and resource deduplication. A module instance's selected subscriptions are part of its execution configuration and are persisted with its job so that the engine can recreate the correct instance during job recovery.
 
 ---
 
@@ -893,7 +890,7 @@ Do not hardcode external targets or credentials into module implementations.
 
 # 11. Module Discovery and Registration
 
-EZCTF automatically discovers and registers modules through the global `ModuleRegistry`.
+EZCTF automatically discovers and registers module classes through the global `ModuleRegistry`.
 
 Developers do not need to manually register individual modules or modify the registry whenever a new module is added.
 
@@ -906,63 +903,65 @@ For each discovered Python module, the registry:
 1. Imports the Python module.
 2. Inspects classes defined within it.
 3. Identifies concrete subclasses of `Module`.
-4. Instantiates each discovered module class.
-5. Validates its metadata and schemas.
-6. Registers the instance using the existing registry.
+4. Validates each discovered module class.
+5. Registers the class under its `identifier`.
 
-The base `Module` class, abstract subclasses, and imported subclasses are not registered.
+The base `Module` class, abstract subclasses, and imported subclasses are not registered. Discovery registers classes; it does not create workflow-specific module instances.
 
-The registry remains responsible for storing module instances and providing access through its existing methods.
+## 11.2 Creating module instances
 
-## 11.2 Adding a new module
+The registry stores module classes and creates instances when the engine needs to execute a module.
+
+Use:
+
+```python
+module = registry.create("host_info", ["ping.host.reachable"])
+```
+
+The first argument is the module identifier. The second argument is the workflow-specific subscription list. For standalone execution, the subscription list may be omitted or empty.
+
+Do not instantiate module classes directly in the execution engine. Use the registry's `create()` method so the configured subscriptions are validated and attached to the instance.
+
+## 11.3 Adding a new module
 
 When adding a module:
 
 1. Create its implementation inside `app.modules` or one of its subpackages.
-2. Define the required metadata: `name`, `description`, and `version`.
+2. Define the required metadata: `name`, `identifier`, `description`, and `version`.
 3. Define its `config_schema`, `input_schema`, and `output_schema`.
-4. Implement its asynchronous `execute()` method.
-5. Define any required event subscriptions.
-6. Ensure the module can be imported without errors.
-7. Verify that automatic discovery registers it under the expected name.
+4. Define its supported event suffixes in `event_subscriptions`.
+5. Define its fully qualified published event types in `event_publications`.
+6. Implement its asynchronous `execute()` method.
+7. Ensure the module can be imported without errors.
+8. Verify that automatic discovery registers its class under the expected identifier.
 
-No manual registration call is required.
+No manual registration call is required for modules found by automatic discovery.
 
-## 11.3 Module validation
+## 11.4 Module validation
 
-The registry validates modules when registering them.
-
-Every module must have:
+The registry validates module classes when registering them. Every module must have:
 
 - A nonempty string `name`.
+- A valid, unique `identifier`.
 - A nonempty string `description`.
 - A nonempty string `version`.
 - A Pydantic model for `config_schema`.
 - A Pydantic model for `input_schema`.
 - A Pydantic model for `output_schema`.
-- An `event_subscriptions` list containing strings.
+- An `event_subscriptions` list containing nonempty strings.
+- An `event_publications` list containing fully qualified event names prefixed by the module's identifier.
 
-Module names must be unique within the registry.
+Identifiers must match `r"[a-z][a-z0-9_]*"`. Module identifiers—not display names—must be unique within the registry. Invalid implementations raise a `ValueError`.
 
-Registering two modules with the same name raises a `ValueError`.
+## 11.5 Discovery failures
 
-Invalid implementations also raise a `ValueError`.
+Module discovery does not silently ignore broken modules. If a module cannot be imported, validated, or registered, the error propagates. This is intentional: a broken module should be corrected rather than silently excluded from the application.
 
-## 11.4 Discovery failures
+Developers should ensure that all Python files under the discovered package can be imported successfully.
 
-Module discovery does not silently ignore broken modules.
+## 11.6 Import-time behavior
 
-If a module cannot be imported, instantiated, validated, or registered, the error propagates.
-
-This is intentional. A broken module should be corrected rather than silently excluded from the application.
-
-Developers should therefore ensure that all Python files under the discovered package can be imported successfully.
-
-## 11.5 Import-time behavior
-
-Discovery imports Python modules during registry initialization.
-
-Python code at module scope executes during import. Consequently, module files must not perform operational work during import.
+Discovery imports Python modules during registry initialization. Python code at module scope executes during import. Consequently, module files must not perform operational work during import.
 
 Avoid:
 
@@ -973,9 +972,7 @@ Avoid:
 - Performing scans or enumeration.
 - Creating external resources.
 
-Module imports should primarily define classes, schemas, constants, and helper functions.
-
-Actual operations belong inside `execute()` or methods called by it.
+Module imports should primarily define classes, schemas, constants, and helper functions. Actual operations belong inside `execute()` or methods called by it.
 
 ---
 
@@ -1030,7 +1027,7 @@ Do not introduce unnecessary layers for small modules.
 
 # 13. Complete Module Template
 
-The following template demonstrates the required module structure.
+The following template demonstrates the required module structure, including the display name, machine-readable identifier, and event declarations.
 
 It is intentionally small. Replace the placeholder implementation with the module's actual functionality.
 
@@ -1057,10 +1054,12 @@ class ExampleOutput(BaseModel):
 
 class ExampleModule(Module):
     name = "Example"
+    identifier = "example"
     description = "Demonstration module."
     version = "1.0.0"
 
     event_subscriptions = []
+    event_publications = []
 
     config_schema = ExampleConfig
     input_schema = ExampleInput
@@ -1092,7 +1091,7 @@ This template demonstrates:
 - Cancellation checks.
 - Structured output.
 
-The module must be placed inside the discovered `app.modules` package hierarchy. It will be instantiated and registered automatically.
+The module must be placed inside the discovered `app.modules` package hierarchy. Its class will be discovered, validated, and registered automatically. The registry creates workflow-specific instances with `registry.create(identifier, subscriptions)`.
 
 ---
 
@@ -1168,7 +1167,7 @@ The discovery mechanism has its own test requirements.
 Verify that:
 
 - Concrete `Module` subclasses are discovered.
-- Discovered classes are instantiated and registered.
+- Discovered classes are validated and registered; instances are created later with `registry.create()`.
 - Abstract classes are ignored.
 - Imported subclasses are not registered as duplicates.
 - Duplicate module names raise an error.
@@ -1195,7 +1194,8 @@ Before submitting a module, verify the following.
 ## Implementation
 
 - [ ] Inherits from `Module`.
-- [ ] Defines a unique `name`.
+- [ ] Defines a human-readable `name`.
+- [ ] Defines a valid, unique `identifier`.
 - [ ] Defines a nonempty `description`.
 - [ ] Defines a nonempty `version`.
 - [ ] Defines `config_schema`.
@@ -1211,9 +1211,9 @@ Before submitting a module, verify the following.
 - [ ] Can be imported without errors.
 - [ ] Does not perform operational work at import time.
 - [ ] Is a concrete subclass of `Module`.
-- [ ] Has a unique registered module name.
-- [ ] Is automatically discovered by the global registry.
-- [ ] Can be retrieved using its exact registered name.
+- [ ] Has a valid, unique module identifier.
+- [ ] Is automatically discovered and registered as a class by the global registry.
+- [ ] Can be created using `registry.create(identifier, subscriptions)`.
 
 ## Execution
 
@@ -1229,8 +1229,9 @@ Before submitting a module, verify the following.
 
 ## Events
 
-- [ ] Declares all required event subscriptions.
-- [ ] Publishes events for useful discoveries.
+- [ ] Declares supported event suffixes in `event_subscriptions`.
+- [ ] Declares fully qualified published event types in `event_publications`.
+- [ ] Uses workflow-specific fully qualified subscriptions (or supported wildcard publishers) when configured.
 - [ ] Uses consistent event names.
 - [ ] Publishes payloads compatible with subscriber input schemas.
 - [ ] Supplies resource identity when appropriate.
@@ -1239,7 +1240,7 @@ Before submitting a module, verify the following.
 
 ## Integration
 
-- [ ] Can be selected by its exact registered name.
+- [ ] Can be selected by its module identifier.
 - [ ] Can execute as a standalone job when applicable.
 - [ ] Can participate in workflows when applicable.
 - [ ] Does not depend on a workflow ID to execute.
@@ -1269,7 +1270,7 @@ These rules summarize the most important architectural constraints.
 7. **Design event payloads as input contracts.** Subscribers must be able to validate and consume the data publishers provide.
 8. **Let the engine handle workflow behavior.** Do not implement a parallel scheduler, event dispatcher, or resource deduplication mechanism.
 9. **Return structured output.** Other modules and the frontend should not have to parse arbitrary display text.
-10. **Rely on automatic discovery.** New modules must be placed within the discovered package hierarchy; manual registration is unnecessary.
+10. **Rely on automatic discovery.** New module classes must be placed within the discovered package hierarchy; the registry validates and registers classes by identifier, then creates configured instances as needed.
 11. **Keep imports free of operational side effects.** Discovery imports modules during registry initialization, so actual work must happen during job execution.
 12. **Test independently and in integration.** A module that works in isolation may still have incorrect discovery, event, or workflow behavior.
 
