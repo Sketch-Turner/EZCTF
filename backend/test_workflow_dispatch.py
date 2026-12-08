@@ -41,8 +41,8 @@ async def test_enabled_subscriber():
         name="Enabled subscriber test",
         status="running",
         modules=[
-            WorkflowModule(module_name="ping", start=True),
-            WorkflowModule(module_name="host_info")
+            WorkflowModule(module_identifier="ping", start=True),
+            WorkflowModule(module_identifier="host_info", subscriptions=["ping.host.reachable"])
         ]
     )
     save_workflow(workflow)
@@ -69,8 +69,8 @@ async def test_disabled_subscriber():
         name="Disabled subscriber test",
         status="running",
         modules=[
-            WorkflowModule(module_name="ping", start=True),
-            WorkflowModule(module_name="host_info", enabled=False)
+            WorkflowModule(module_identifier="ping", start=True),
+            WorkflowModule(module_identifier="host_info", enabled=False, subscriptions=["ping.host.reachable"])
         ]
     )
     save_workflow(workflow)
@@ -97,8 +97,8 @@ async def test_stopped_workflow():
         name="Stopped workflow test",
         status="stopped",
         modules=[
-            WorkflowModule(module_name="ping", start=True),
-            WorkflowModule(module_name="host_info")
+            WorkflowModule(module_identifier="ping", start=True),
+            WorkflowModule(module_identifier="host_info", subscriptions=["ping.host.reachable"])
         ]
     )
     save_workflow(workflow)
@@ -125,7 +125,7 @@ async def test_duplicate_event():
         name="Duplicate event test",
         status="running",
         modules=[
-            WorkflowModule(module_name="host_info")
+            WorkflowModule(module_identifier="host_info", subscriptions=["ping.host.reachable"])
         ]
     )
     save_workflow(workflow)
