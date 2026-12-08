@@ -26,6 +26,7 @@ class TestOutput(BaseModel):
 
 class RecoveryTestModule(Module):
     name = "RecoveryTest"
+    identifier = "recovery_test"
     description = "Module for testing job recovery"
     version = "1.0.0"
     config_schema = TestConfig
@@ -48,11 +49,11 @@ async def test_job_recovery():
     initialize_database()
 
     registry = ModuleRegistry()
-    registry.register(RecoveryTestModule())
+    registry.register(RecoveryTestModule)
 
     job = Task(
         job_id=str(uuid4()),
-        module="RecoveryTest",
+        module="recovery_test",
         status="queued",
         config={},
         inputs={},
