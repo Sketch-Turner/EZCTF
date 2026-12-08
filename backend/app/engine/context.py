@@ -98,7 +98,7 @@ class JobContext:
         event = Event(
             workflow_id=self.workflow_id,
             job_id=self.job_id,
-            source_module=self.module_name,
+            source_module=self.module_identifier,
             event_type=event_type,
             payload=payload,
             resource_type=resource_type,
