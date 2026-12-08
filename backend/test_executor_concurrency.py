@@ -25,15 +25,15 @@ class TestOutput(BaseModel):
 
 class BlockingModule(Module):
     name = "BlockingTest"
+    identifier = "blocking_test"
     description = "Module for testing workflow concurrency"
     version = "1.0.0"
     config_schema = TestConfig
     input_schema = TestInput
     output_schema = TestOutput
 
-    def __init__(self):
-        self.started = asyncio.Queue()
-        self.releases = {}
+    started = asyncio.Queue()
+    releases = {}
 
     async def execute(self, context: JobContext, config: BaseModel, inputs: BaseModel) -> BaseModel:
         job_id = context.job_id
@@ -52,9 +52,9 @@ async def test_executor_workflow_concurrency():
     Returns:
         None
     """
-    module = BlockingModule()
     registry = ModuleRegistry()
-    registry.register(module)
+    registry.register(BlockingModule)
+    module = registry.create("blocking_test")
 
     executor = Executor(registry)
 
@@ -63,7 +63,7 @@ async def test_executor_workflow_concurrency():
         name="Executor Concurrency Test",
         status="running",
         max_concurrent_jobs=1,
-        modules=[WorkflowModule(module_name=module.identifier)]
+        modules=[WorkflowModule(module_identifier=module.identifier)]
     )
     save_workflow(workflow)
 
