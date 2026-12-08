@@ -22,7 +22,7 @@ def test_workflow_persistence():
     retrieved = get_workflow(workflow.workflow_id)
 
     assert retrieved == workflow
-    assert retrieved.modules[0].module_name == "ping"
+    assert retrieved.modules[0].module_identifier == "ping"
     assert retrieved.modules[0].config == {"count": 2}
 
     workflows = list_workflows()
