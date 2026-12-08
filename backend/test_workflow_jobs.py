@@ -15,8 +15,11 @@ async def test_workflow_job_association():
         status="running",
         name="Workflow Job Test",
         modules=[
-            WorkflowModule(module_name="ping", start=True),
-            WorkflowModule(module_name="host_info")
+            WorkflowModule(module_identifier="ping", start=True),
+            WorkflowModule(
+                module_identifier="host_info",
+                subscriptions=["ping.host.reachable"]
+            )
         ]
     )
 

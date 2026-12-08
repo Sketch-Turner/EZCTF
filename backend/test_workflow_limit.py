@@ -13,7 +13,7 @@ async def test_workflow_job_limit():
         name="Job Limit Test",
         max_jobs=1,
         modules=[
-            WorkflowModule(module_name="ping", start=True)
+            WorkflowModule(module_identifier="ping", start=True)
         ]
     )
     save_workflow(workflow)

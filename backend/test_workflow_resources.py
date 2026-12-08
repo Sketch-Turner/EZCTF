@@ -8,7 +8,7 @@ def test_workflow_resources():
 
     resource = WorkflowResource(
         workflow_id="workflow-1",
-        module_name="nmap",
+        module_identifier="nmap",
         resource_key="192.168.1.10"
     )
 
@@ -18,7 +18,7 @@ def test_workflow_resources():
     assert claim_resource(
         WorkflowResource(
             workflow_id="workflow-1",
-            module_name="http",
+            module_identifier="http",
             resource_key="192.168.1.10"
         )
     )
@@ -26,7 +26,7 @@ def test_workflow_resources():
     assert claim_resource(
         WorkflowResource(
             workflow_id="workflow-2",
-            module_name="nmap",
+            module_identifier="nmap",
             resource_key="192.168.1.10"
         )
     )
