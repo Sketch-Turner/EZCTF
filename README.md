@@ -806,18 +806,7 @@ Unexpected failures should generally propagate to the execution engine.
 
 The engine is responsible for recording failed job status and error information.
 
-Do not silently catch every exception.
-
-Avoid:
-
-```python
-try:
-    ...
-except Exception:
-    pass
-```
-
-This hides errors and makes debugging difficult.
+Do not silently catch every exception. This hides errors and makes debugging difficult.
 
 If an exception is caught, it should be handled deliberately, logged when appropriate, and reflected in the module's results.
 
