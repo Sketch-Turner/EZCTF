@@ -16,14 +16,21 @@ class EventDispatcher:
         self.executor = executor
 
     async def publish(self, event: Event) -> None:
-        """Persist an event and dispatch it to subscribed modules.
+        """Qualify, persist, and dispatch a published event.
 
         Inputs:
-            event: Event to publish
+            event: Event published by a module.
 
         Returns:
             None
         """
+        prefix = f"{event.source_module}."
+
+        if not event.event_type.startswith(prefix):
+            event = event.model_copy(update={
+                "event_type": f"{prefix}{event.event_type}"
+            })
+
         save_event(event)
         await self.dispatch(event)
 
