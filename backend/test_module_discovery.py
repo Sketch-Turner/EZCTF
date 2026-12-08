@@ -16,13 +16,15 @@ async def execute(self, context, config, inputs):
     return EmptySchema()
 
 
-def make_module(module_name: str, class_name: str, name: str, version: str = "1.0.0") -> type:
+def make_module(module_name: str, class_name: str, name: str, identifier: str, version: str = "1.0.0") -> type:
     return type(class_name, (Module,), {
         "__module__": module_name,
         "name": name,
+        "identifier": identifier,
         "description": "Test module",
         "version": version,
         "event_subscriptions": [],
+        "event_publications": [],
         "config_schema": EmptySchema,
         "input_schema": EmptySchema,
         "output_schema": EmptySchema,
@@ -48,7 +50,7 @@ def make_package(modules: dict[str, ModuleType]):
 def test_discovers_modules():
     module_name = "test_modules.example"
     imported = ModuleType(module_name)
-    imported.Example = make_module(module_name, "Example", "Example")
+    imported.Example = make_module(module_name, "Example", "Example", "example")
 
     package_name, import_module = make_package({module_name: imported})
     registry = ModuleRegistry()
@@ -57,7 +59,7 @@ def test_discovers_modules():
         with patch.object(registry_module.pkgutil, "walk_packages", return_value=[(None, module_name, False)]):
             registry.discover(package_name)
 
-    assert registry.get("Example").version == "1.0.0"
+    assert registry.get("example").version == "1.0.0"
     print("Module discovery test passed")
 
 
@@ -66,7 +68,7 @@ def test_duplicate_module_names():
 
     for module_name in ("test_modules.first", "test_modules.second"):
         imported = ModuleType(module_name)
-        imported.Example = make_module(module_name, "Example", "Duplicate")
+        imported.Example = make_module(module_name, "Example", "Duplicate", "duplicate")
         modules[module_name] = imported
 
     package_name, import_module = make_package(modules)
@@ -78,7 +80,7 @@ def test_duplicate_module_names():
             with patch.object(registry_module.pkgutil, "walk_packages", return_value=discovered):
                 registry.discover(package_name)
     except ValueError as error:
-        assert "Module already registered: Duplicate" in str(error)
+        assert "Module already registered: duplicate" in str(error)
     else:
         raise AssertionError("Duplicate module names were not rejected")
 
@@ -89,7 +91,7 @@ def test_invalid_module():
     module_name = "test_modules.invalid"
     imported = ModuleType(module_name)
 
-    invalid = make_module(module_name, "Invalid", "Invalid")
+    invalid = make_module(module_name, "Invalid", "Invalid", "invalid")
     invalid.version = ""
     imported.Invalid = invalid
 
