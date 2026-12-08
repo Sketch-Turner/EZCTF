@@ -11,7 +11,7 @@ async def main():
 
     try:
         job = await executor.start(
-            module_name="ping",
+            module_identifier="ping",
             config={"count": 2, "timeout": 2},
             inputs={"host": "127.0.0.1"}
         )
