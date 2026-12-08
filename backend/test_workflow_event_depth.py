@@ -37,9 +37,7 @@ async def test_workflow_event_depth():
             event_depth=0
         )
 
-        await executor.dispatcher.dispatch(event)
-        print("Events:", [(e.event_type, e.payload) for e in list_events(workflow_id=workflow.workflow_id)])
-        print("Jobs:", [(j.module, j.status, j.error) for j in list_jobs(workflow_id=workflow.workflow_id)])
+        await executor.dispatcher.publish(event)
 
         jobs = list_jobs(workflow_id=workflow.workflow_id)
 
@@ -56,7 +54,7 @@ async def test_workflow_event_depth():
             event_depth=1
         )
 
-        await executor.dispatcher.dispatch(rejected_event)
+        await executor.dispatcher.publish(rejected_event)
 
         jobs = list_jobs(workflow_id=workflow.workflow_id)
 
