@@ -17,7 +17,10 @@ async def test_workflow_event_depth():
         status="running",
         max_event_depth=1,
         modules=[
-            WorkflowModule(module_identifier="host_info")
+            WorkflowModule(
+                module_identifier="host_info",
+                subscriptions=["ping.host.reachable"]
+            )
         ]
     )
     save_workflow(workflow)
