@@ -9,7 +9,7 @@ def test_workflow_persistence():
         name="Test Workflow",
         description="Workflow persistence test",
         modules=[
-            WorkflowModule(module_identifier="ping", start=True),
+            WorkflowModule(module_identifier="ping", start=True, config={"count": 2}),
             WorkflowModule(
                 module_identifier="host_info",
                 subscriptions=["ping.host.reachable"]
