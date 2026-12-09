@@ -204,11 +204,39 @@ html, body, #root {
     font-size: 10px;
 }
 
-.module-node .react-flow__handle {
-    width: 9px;
-    height: 9px;
-    background: #60a5fa;
-    border: 2px solid #252a34;
+.module-node-events {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 12px;
+}
+
+.module-node-subscriptions,
+.module-node-publications {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.module-node-event {
+    position: relative;
+    padding: 6px 10px;
+    border-radius: 4px;
+    background: var(--event-background);
+    font-size: 12px;
+}
+
+.module-node-subscriptions .module-node-event {
+    text-align: left;
+}
+
+.module-node-publications .module-node-event {
+    text-align: right;
+}
+
+.module-node-event .react-flow__handle {
+    width: 8px;
+    height: 8px;
 }
 
 .property-label {

@@ -50,7 +50,6 @@ export default function WorkflowCanvas() {
                 position: { x: 100, y: index * 200 },
                 data: {
                     moduleName: definition?.name ?? workflowModule.module_identifier,
-                    description: definition?.description ?? "Module definition unavailable",
                     enabled: workflowModule.enabled,
                     start: workflowModule.start,
                     eventSubscriptions: definition?.event_subscriptions ?? [],

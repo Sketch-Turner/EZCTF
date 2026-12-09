@@ -23,10 +23,6 @@ export default function ModuleNode({ data, selected }: NodeProps<ModuleNodeType>
                 {data.start && <span>Start module</span>}
             </div>
 
-            <div className="module-node-description">
-                {data.description}
-            </div>
-
             <div className="module-node-events">
                 <div className="module-node-subscriptions">
                     <strong>Subscriptions</strong>
