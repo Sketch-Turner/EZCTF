@@ -42,17 +42,19 @@ export default function WorkflowCanvas() {
         }
 
         setNodes(workflow.modules.map((workflowModule, index) => {
-            const definition = modules.find(item => item.name === workflowModule.module_name);
+            const definition = modules.find(item => item.identifier === workflowModule.module_identifier);
 
             return {
                 id: `${workflow.workflow_id}-${index}`,
                 type: "module",
-                position: { x: 100, y: index * 150 },
+                position: { x: 100, y: index * 200 },
                 data: {
-                    moduleName: workflowModule.module_name,
+                    moduleName: definition?.name ?? workflowModule.module_identifier,
                     description: definition?.description ?? "Module definition unavailable",
                     enabled: workflowModule.enabled,
-                    start: workflowModule.start
+                    start: workflowModule.start,
+                    eventSubscriptions: definition?.event_subscriptions ?? [],
+                    eventPublications: definition?.event_publications ?? []
                 }
             };
         }));
